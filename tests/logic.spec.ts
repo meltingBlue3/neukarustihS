@@ -6,6 +6,7 @@ import {
   isSameLocation,
 } from "../src/music/files";
 import { parseEnhancedLyrics, parseLrc } from "../src/music/lyrics";
+import { applyLyricUpdate, editedLyricRows, planLyricUpdate, reconcileLyricSegments, withLyricEdit } from "../src/music/lyricEdits";
 import { chooseSkip, nextTrack } from "../src/music/queue";
 import {
   findSidecarTrack,
@@ -55,6 +56,30 @@ test("enhanced lyrics validate timelines and exact ruby text before saving", () 
   ]) {
     expect(() => parseEnhancedLyrics(invalid)).toThrow();
   }
+});
+
+test("lyric revisions protect individual occurrences through synchronization", () => {
+  const initial = track("song", "Song.flac", undefined, { lyrics: "[00:01][00:02]また明日\n[00:03]夜" });
+  const rows = editedLyricRows(initial);
+  const second = rows[1];
+  const edited = withLyricEdit(initial, second.key, second.line, {
+    ...second.line, segments: [{ text: "また" }, { text: "明日", reading: "あす" }],
+  });
+  const update = { lyrics: "[00:01][00:02]また明日\n[00:03]朝" };
+  expect(planLyricUpdate(edited, update).conflicts.map(({key}) => key)).toEqual([second.key]);
+  expect(planLyricUpdate(edited, update).otherChanges).toBe(1);
+  const merged = applyLyricUpdate(edited, update);
+  expect(editedLyricRows(merged).map(({line}) => line.segments)).toEqual([
+    [{ text: "また明日" }], [{ text: "また" }, { text: "明日", reading: "あす" }], [{ text: "朝" }],
+  ]);
+  expect(editedLyricRows(applyLyricUpdate(edited, update, new Set([second.key]), false)).map(({line}) => line.text)).toEqual([
+    "また明日", "また明日", "夜",
+  ]);
+  expect(applyLyricUpdate(merged, update, new Set([second.key])).lyricRevision).toBeUndefined();
+  expect(editedLyricRows(applyLyricUpdate(edited, { lyrics: "[00:01]また明日" })).map(({line}) => line.timeMs)).toEqual([1000, 2000]);
+  expect(reconcileLyricSegments([
+    { text: "明日", reading: "あす" }, { text: "の" }, { text: "夜", reading: "よる" },
+  ], "明日の朝")).toEqual([{ text: "明日", reading: "あす" }, { text: "の" }, { text: "朝" }]);
 });
 
 test("read permission is granted, refused, or given up after an unanswered prompt", async () => {

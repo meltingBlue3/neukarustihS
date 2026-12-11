@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import {
   ChevronDown,
   Heart,
   ListMusic,
   Pause,
+  Pencil,
   Play,
   Repeat,
   Repeat1,
@@ -12,6 +13,7 @@ import {
   SkipBack,
   SkipForward,
 } from "lucide-react";
+import { editedLyricRows } from "../../music/lyricEdits";
 import { seek, skip, togglePlay } from "../../music/playback";
 import { currentTrack, useMusic } from "../../music/store";
 import { Cover, IconButton } from "../common";
@@ -19,6 +21,7 @@ import { formatTime } from "../format";
 import { useImport } from "../importContext";
 import { openDialog, setPlayerOpen } from "../state";
 import { Lyrics, LyricsOptions } from "./Lyrics";
+import { LyricOverviewActions } from "./LyricOverview";
 
 const modeLabels = {
   all: "列表循环",
@@ -65,6 +68,11 @@ export function Player({ mobile }: { mobile?: boolean }) {
   const { chooseLyricsFor } = useImport();
   const modeLabel = modeLabels[playbackMode];
   const [page, setPage] = useState<"cover" | "lyrics">("cover");
+  const [editingTrack, setEditingTrack] = useState<string | null>(null);
+  const editable = useMemo(() => !!track && editedLyricRows(track).some(({line}) => !!line.text), [track]);
+  const editing = page === "lyrics" && !!track && editable && editingTrack === track.id;
+  const edits = Object.values(track?.lyricRevision?.edits ?? {});
+  const hasUnexported = edits.some(({updatedAt}) => updatedAt > (track?.lyricRevision?.exportedAt ?? 0));
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const suppressClickUntil = useRef(0);
   return (
@@ -72,7 +80,11 @@ export function Player({ mobile }: { mobile?: boolean }) {
       className={`player ${mobile ? "mobile-player" : "desktop-player"}`}
       aria-label="正在播放"
     >
-      <div className="player-top">
+      {editing && track ? <div className="player-top lyric-edit-toolbar">
+        <button className="lyric-done" onClick={() => setEditingTrack(null)}>完成</button>
+        <div><strong>逐句修订</strong>{edits.length > 0 && <small>已改 {edits.length} 句</small>}</div>
+        <LyricOverviewActions trackId={track.id} />
+      </div> : <div className="player-top">
         {mobile ? (
           <IconButton label="收起播放器" onClick={() => setPlayerOpen(false)}>
             <ChevronDown />
@@ -97,11 +109,14 @@ export function Player({ mobile }: { mobile?: boolean }) {
             歌词
           </button>
         </div>
-      </div>
+        {page === "lyrics" && editable && track && <IconButton label="修订歌词"
+          className={`lyric-player-edit${hasUnexported ? " unexported" : ""}`}
+          onClick={() => setEditingTrack(track.id)}><Pencil size={19} /></IconButton>}
+      </div>}
       <div
         className="player-art-area"
         onPointerDown={(event) => {
-          if (mobile && event.isPrimary && event.pointerType === "touch") {
+          if (mobile && !editing && event.isPrimary && event.pointerType === "touch") {
             swipeStart.current = { x: event.clientX, y: event.clientY };
           }
         }}
@@ -137,6 +152,7 @@ export function Player({ mobile }: { mobile?: boolean }) {
         ) : (
           <Lyrics
             track={track}
+            editing={editing}
             onImport={() => current && chooseLyricsFor(current)}
           />
         )}

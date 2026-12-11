@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { LoaderCircle, X } from "lucide-react";
 import { useMusic } from "../../music/store";
+import { useLyricReview } from "../../music/library";
 import { notify, useNotice } from "../../notice";
 import { IconButton } from "../common";
 
@@ -24,11 +25,15 @@ export function Toast() {
 
 export function ImportStatus() {
   const importing = useMusic((s) => s.importing);
-  if (!importing) return null;
+  const pending = useLyricReview((s) => s.pending);
+  const active = useLyricReview((s) => s.active);
+  const [first] = Object.keys(pending);
+  if (!importing && (!first || active)) return null;
   return (
     <div className="import-status" role="status">
-      <LoaderCircle size={16} className="spin" />
-      {importing}
+      {importing ? <><LoaderCircle size={16} className="spin" />{importing}</> :
+        <><span>{Object.keys(pending).length} 首有歌词差异</span>
+          <button className="text-button" onClick={() => useLyricReview.setState({ active: first })}>查看差异</button></>}
     </div>
   );
 }

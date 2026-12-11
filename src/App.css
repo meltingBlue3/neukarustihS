@@ -2058,3 +2058,231 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+.player-top:has(.lyric-player-edit) {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.player-top .lyric-player-edit {
+  position: relative;
+  justify-self: end;
+  color: var(--lime);
+}
+.lyric-player-edit.unexported::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+.lyric-entry { position: relative; }
+.lyric-entry.revised { box-shadow: -2px 0 var(--lime); padding-left: 8px; }
+.lyric-quick-edit {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 38px;
+  min-height: 38px;
+  border-radius: 5px;
+  opacity: 0;
+  color: var(--lime);
+  background: #232837;
+}
+.lyric-entry:hover .lyric-quick-edit,
+.lyric-quick-edit:focus-visible { opacity: 1; }
+.lyric-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 14px;
+}
+.lyric-actions .text-button,
+.lyric-field-heading .text-button,
+.lyric-restore-line { display: inline-flex; align-items: center; gap: 6px; }
+.lyric-actions .text-button { min-height: 40px; }
+.lyric-press-hint { display: none; }
+
+.lyric-edit-toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  text-align: center;
+}
+.lyric-edit-toolbar strong { display: block; color: #eef0f7; font-size: 15px; }
+.lyric-edit-toolbar small,
+.lyric-overview-heading small { display: block; margin-top: 2px; color: var(--lime); font-size: 11px; }
+.lyric-done {
+  justify-self: start;
+  border: 1px solid #d8f36655;
+  border-radius: 5px;
+  background: #d8f36a15;
+  padding: 0 10px;
+  min-height: 38px;
+  color: var(--lime);
+  font-size: 12px;
+}
+.lyric-overview-actions { display: flex; justify-content: flex-end; gap: 2px; color: var(--lime); }
+.lyric-overview-actions .icon-button { width: 38px; min-height: 38px; }
+.lyric-overview {
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 2px 1px;
+}
+.lyric-overview-dialog .lyric-overview { max-height: 62dvh; }
+.lyric-overview-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.lyric-overview-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 53px 1fr;
+  gap: 4px;
+  min-height: 55px;
+  padding: 2px 8px;
+  border: 1px solid #383d51;
+  border-radius: 6px;
+  background: #232837;
+}
+.lyric-overview-row.revised { border-inline-start: 3px solid var(--lime); background: #d8f36a12; }
+.lyric-overview-row.revised .lyric-row-original { color: var(--lime); }
+.lyric-overview-row.interlude { border-style: dashed; min-height: 40px; background: none; color: #949bb3; font-size: 12px; }
+.lyric-row-time { min-height: 44px; text-align: left; padding: 5px; }
+.lyric-row-time time,
+.lyric-overview-row > time { color: #a0a7bc; font: 11px ui-monospace, monospace; }
+.lyric-row-time small { display: block; margin-top: 3px; font-size: 10px; color: #9babff; }
+.lyric-row-edit { min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 7px; text-align: left; padding: 5px 0; }
+.lyric-row-edit > svg { flex-shrink: 0; color: #9ea5bd; }
+.lyric-row-edit small { display: block; margin-top: 4px; color: #a2abc2; font-size: 12px; }
+.lyric-row-original { color: #ecedf3; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.lyric-row-original rt { color: #9babff; }
+.lyric-track-revised { display: block; color: var(--lime); font-size: 11px; margin-top: 3px; }
+
+.modal.lyric-editor {
+  width: min(500px, calc(100% - 28px));
+  overflow: hidden;
+}
+.lyric-editor > section {
+  display: flex;
+  flex-direction: column;
+  max-height: 86dvh;
+  padding: 16px 19px;
+}
+.lyric-editor > section > header { margin-bottom: 8px; }
+.lyric-editor-pinned, .lyric-editor-bottom { flex-shrink: 0; }
+.lyric-editor-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+.lyric-editor-badges > * { padding: 4px 6px; border-radius: 4px; font-size: 11px; }
+.lyric-editor-badges time { border: 1px solid #d8f36a60; color: var(--lime); font-family: ui-monospace, monospace; }
+.lyric-editor-badges span { border: 1px solid #9babff64; color: #b3bfff; background: #9babff14; }
+.lyric-editor-preview { padding: 8px 10px; border: 1px solid #383d51; border-radius: 8px; background: #10141f; }
+.lyric-preview-original { min-height: 28px; max-height: 4.2em; overflow: auto; font-size: 17px; font-weight: 600; line-height: 1.85; overflow-wrap: anywhere; }
+.lyric-preview-original rt { color: #aebaff; font-size: 0.56em; }
+.lyric-audition-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.lyric-audition-play, .lyric-lead button { min-height: 38px; border-radius: 5px; font-size: 12px; }
+.lyric-audition-play { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #d8f36a5e; background: #d8f36a10; color: var(--lime); padding: 0 8px; }
+.lyric-audition-play.playing { color: #171820; background: var(--lime); }
+.lyric-lead { display: flex; gap: 2px; }
+.lyric-lead button { min-width: 38px; padding: 0 5px; color: #a9b1c6; }
+.lyric-lead button[aria-pressed="true"] { background: #9babff27; color: #c6ceff; }
+.lyric-audition-timeline { position: relative; margin: 6px 0 11px; border-top: 2px solid #363b50; height: 1px; }
+.lyric-audition-timeline span, .lyric-audition-timeline i { position: absolute; top: -3px; }
+.lyric-audition-timeline span { border-left: 1px solid #9babff; padding-left: 3px; font-size: 8px; line-height: 11px; color: #a0adf0; }
+.lyric-audition-timeline i { width: 4px; height: 4px; background: var(--lime); border-radius: 100%; }
+.lyric-editor-fields { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px 1px 3px; }
+.lyric-field-heading { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #afb7cc; }
+.lyric-field-heading button { min-height: 38px; }
+.lyric-segments, .lyric-boundaries { display: flex; flex-wrap: wrap; gap: 5px; }
+.lyric-segment, .lyric-boundary-word { min-height: 46px; border: 1px solid #383d51; border-radius: 5px; background: #232837; }
+.lyric-segment { position: relative; min-width: 42px; display: grid; align-content: center; justify-items: center; gap: 1px; padding: 3px 8px; color: #c6cce0; }
+.lyric-segment small { min-height: 10px; font-size: 10px; color: #b3bfff; }
+.lyric-segment strong { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lyric-segment[aria-pressed="true"] { color: var(--lime); border-color: var(--lime); }
+.lyric-segment.modified small { color: var(--lime); }
+.lyric-segment.modified::after { content: ""; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--lime); }
+.lyric-boundaries > span, .lyric-boundary-word, .lyric-boundary-word > span { display: inline-flex; align-items: center; }
+.lyric-boundary-word { padding: 0 6px; flex-wrap: wrap; }
+.lyric-boundaries button { min-width: 29px; min-height: 44px; color: var(--lime); }
+.lyric-boundaries .lyric-merge-boundary { color: #9babff; }
+.lyric-editor-field, .lyric-text-field, .lyric-reading-field { margin-top: 10px; }
+.lyric-editor input, .lyric-editor textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #383d51;
+  background: #10141f;
+  color: #eef0f7;
+  font: inherit;
+  font-size: 16px;
+}
+.lyric-editor textarea { min-height: 52px; resize: vertical; }
+.lyric-reading-field input { border-color: #d8f36a66; }
+.lyric-field-original { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; color: #a1aac3; overflow-wrap: anywhere; }
+.lyric-field-original button { flex-shrink: 0; }
+.lyric-text-field summary { min-height: 34px; padding: 7px 0; cursor: pointer; font-size: 13px; color: #afb7cc; }
+.lyric-text-field small { display: block; margin-top: 4px; color: #9babff; }
+.lyric-restore-line { min-height: 36px; align-self: start; }
+.lyric-editor-bottom { border-top: 1px solid #383d51; padding-top: 8px; margin-top: 5px; }
+.lyric-editor-footer, .lyric-nav-buttons { display: flex; align-items: center; gap: 6px; }
+.lyric-editor-footer { justify-content: flex-end; }
+.lyric-nav-buttons { margin-right: auto; }
+.lyric-nav-buttons .icon-button { width: 38px; min-height: 40px; }
+.lyric-editor-footer > button { padding-inline: 10px; white-space: nowrap; }
+.lyric-discard { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: #f2c5aa; font-size: 12px; margin-bottom: 6px; }
+.lyric-editor-error { margin: 5px 0; font-size: 13px; color: #f39fa9; }
+
+.modal.lyric-file-dialog { width: min(520px, calc(100% - 28px)); }
+.lyric-file-note, .lyric-export-file { display: flex; align-items: center; gap: 9px; padding: 10px; border-radius: 6px; overflow-wrap: anywhere; }
+.lyric-export-file { background: #232837; color: #dbe0f0; }
+.lyric-export-file svg { flex-shrink: 0; color: var(--lime); }
+.lyric-export-file small { display: block; color: #a2abc2; margin-top: 4px; }
+.lyric-file-note { color: #dfecaf; background: #d8f36a12; font-size: 13px; margin: 10px 0; }
+.lyric-export-preview { max-height: 30dvh; overflow: auto; padding: 12px; background: #10141f; color: #c0c8e0; border-radius: 6px; font-size: 12px; }
+.lyric-file-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.lyric-file-footer button { justify-content: center; }
+.lyric-conflict-song { color: #aab3c9; font-size: 13px; }
+.lyric-conflict-bulk { display: flex; justify-content: flex-end; gap: 8px; }
+.lyric-conflict { min-inline-size: 0; padding: 7px; border: 1px solid #383d51; border-radius: 7px; margin: 9px 0; }
+.lyric-conflict legend { padding: 0 4px; color: var(--lime); font: 12px ui-monospace, monospace; }
+.lyric-conflict > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lyric-conflict label { display: flex; align-items: flex-start; gap: 5px; padding: 8px; border: 1px solid #383d51; border-radius: 5px; background: #232837; overflow-wrap: anywhere; cursor: pointer; }
+.lyric-conflict label:has(input:checked) { border-color: #d8f36a65; background: #d8f36a14; }
+.lyric-conflict input, .lyric-merge-other input { accent-color: var(--lime); }
+.lyric-conflict label strong, .lyric-conflict label small, .lyric-conflict-text { display: block; }
+.lyric-conflict label strong, .lyric-merge-other { font-size: 12px; color: #cbd2e5; }
+.lyric-conflict label small { margin-top: 4px; color: #a4aec9; }
+.lyric-conflict-text { color: #ebedf6; margin-top: 5px; font-size: 13px; }
+.lyric-conflict-text rt { color: #b3bfff; }
+.lyric-merge-other { display: flex; align-items: center; gap: 7px; padding: 9px; border-radius: 5px; background: #9babff14; }
+
+@media (max-width: 900px) {
+  .modal.lyric-editor {
+    position: fixed;
+    inset: auto 0 var(--lyric-keyboard-inset, 0px);
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(89dvh, var(--lyric-editor-height, 89dvh));
+    border-radius: 16px 16px 0 0;
+  }
+  .lyric-editor > section { max-height: min(88dvh, var(--lyric-editor-height, 88dvh)); padding: 12px 14px max(10px, env(safe-area-inset-bottom)); }
+  .lyric-entry .lyric-quick-edit { display: none; }
+  .lyric-entry { -webkit-touch-callout: none; user-select: none; }
+}
+
+@media (pointer: coarse) {
+  .lyric-press-hint { display: block; color: #a0a7bc; text-align: center; font-size: 11px; }
+}
+
+@media (max-width: 420px) {
+  .lyric-conflict > div { grid-template-columns: 1fr; }
+}

@@ -15,7 +15,10 @@ export type Dialog =
   | { kind: "playlistForm"; playlistId?: string; addTrackId?: string }
   | { kind: "removeTrack"; trackId: string }
   | { kind: "deletePlaylist"; playlistId: string }
-  | { kind: "syncLyrics"; trackId: string };
+  | { kind: "syncLyrics"; trackId: string }
+  | { kind: "lyricOverview"; trackId: string }
+  | { kind: "lyricEditor"; trackId: string; lineKey: string }
+  | { kind: "lyricExport"; trackId: string };
 
 export const useUi = create(() => ({
   view: "library" as View,

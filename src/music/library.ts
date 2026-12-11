@@ -1,6 +1,7 @@
 // The music library: importing songs and lyrics, keeping them in IndexedDB,
 // and removing them again.
 import { createStore, del, set, setMany, values } from "idb-keyval";
+import { create } from "zustand";
 import { notify } from "../notice";
 import { releaseCover } from "./covers";
 import {
@@ -14,7 +15,9 @@ import {
   rememberFile,
 } from "./files";
 import { isEnhancedLyrics, readEnhancedLyrics } from "./lyrics";
-import type { EnhancedLyrics } from "./lyrics";
+import type { EnhancedLyricLine } from "./lyrics";
+import { applyLyricUpdate, exportLyricText, planLyricUpdate, withLyricEdit } from "./lyricEdits";
+import type { LyricUpdate } from "./lyricEdits";
 import { unload } from "./playback";
 import {
   findSidecarTrack,
@@ -38,13 +41,75 @@ async function storeTrack(track: Track) {
   }));
 }
 
-// New LRC text replaces enhanced lyrics, which were made for the old text.
-// Re-importing the same LRC keeps them.
-const withLyrics = (track: Track, lyrics: string): Track => ({
-  ...track,
-  lyrics,
-  enhancedLyrics: lyrics === track.lyrics ? track.enhancedLyrics : undefined,
-});
+type LyricReview = { update: LyricUpdate; batch: boolean };
+export const useLyricReview = create(() => ({
+  pending: {} as Record<string, LyricReview>,
+  active: null as string | null,
+}));
+
+function clearLyricReview(id: string) {
+  useLyricReview.setState(({ pending, active }) => {
+    const next = { ...pending };
+    delete next[id];
+    return { pending: next, active: active === id ? null : active };
+  });
+}
+
+// Serialize lyric commits so a file sync can't replace a line saved while its
+// file picker was open. Read the track when the write actually starts.
+let lyricWrites = Promise.resolve();
+function writeLyrics<T>(task: () => Promise<T>): Promise<T> {
+  const result = lyricWrites.then(task);
+  lyricWrites = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+function receiveLyrics(id: string, update: LyricUpdate, batch = false) {
+  return writeLyrics(async () => {
+    const track = findTrack(id);
+    if (!track) return false;
+    const conflicts = !!track.lyricRevision && !!planLyricUpdate(track, update).conflicts.length;
+    if (!conflicts || batch) await storeTrack(applyLyricUpdate(track, update));
+    if (conflicts) {
+      useLyricReview.setState(({ pending, active }) => ({
+        pending: { ...pending, [id]: { update, batch } },
+        active: batch ? active : id,
+      }));
+    } else clearLyricReview(id);
+    return conflicts;
+  });
+}
+
+export function confirmLyricReview(id: string, review: LyricReview, takeFile: ReadonlySet<string>, includeOther: boolean) {
+  return writeLyrics(async () => {
+    const track = findTrack(id);
+    if (!track || useLyricReview.getState().pending[id] !== review) return;
+    if (useMusic.getState().importing) throw new Error("歌词正在导入或同步，请稍后重试");
+    const updated = applyLyricUpdate(track, review.update, takeFile, includeOther);
+    if (updated !== track) await storeTrack(updated);
+    clearLyricReview(id);
+    notify("歌词同步已完成");
+  });
+}
+
+export function saveLyricLine(id: string, key: string, expected: EnhancedLyricLine, line: EnhancedLyricLine) {
+  return writeLyrics(async () => {
+    const track = findTrack(id);
+    if (!track) throw new Error("这首歌已从音乐库移除");
+    if (useMusic.getState().importing) throw new Error("歌词正在导入或同步，请稍后保存");
+    const updated = withLyricEdit(track, key, expected, line);
+    if (updated !== track) await storeTrack(updated);
+  });
+}
+
+export function markLyricsExported(id: string, exported: string) {
+  return writeLyrics(async () => {
+    const track = findTrack(id);
+    if (!useMusic.getState().importing && track?.lyricRevision && exportLyricText(track) === exported) {
+      await storeTrack({ ...track, lyricRevision: { ...track.lyricRevision, exportedAt: Date.now() } });
+    }
+  });
+}
 
 export async function initialize() {
   try {
@@ -110,6 +175,7 @@ async function readTrack(source: MusicSource, previous?: Track) {
     cover: tags.cover,
     lyrics: previous?.lyrics ?? tags.lyrics,
     enhancedLyrics: previous?.enhancedLyrics,
+    lyricRevision: previous?.lyricRevision,
   };
   return track;
 }
@@ -244,6 +310,7 @@ export async function importMusic(
       counts.unsaved += await writes.flush();
     }
     counts.unsaved += await writes.flush(true);
+    const lyricsByTrack = new Map<string, { update: LyricUpdate; lrc: number; enhanced: number }>();
     for (const sidecar of sidecars) {
       const kind = sidecarKind(sidecar.file.name);
       try {
@@ -258,15 +325,30 @@ export async function importMusic(
           importedTogether,
         );
         if (!track) counts.unmatched++;
-        else if (typeof content === "string") {
-          await saveLyrics(track.id, content);
-          counts.lrc++;
-        } else {
-          await saveEnhancedLyrics(track.id, content);
-          counts.enhanced++;
+        else {
+          const files = lyricsByTrack.get(track.id) ?? { update: {}, lrc: 0, enhanced: 0 };
+          if (typeof content === "string") {
+            files.update.lyrics = content;
+            files.lrc++;
+          } else {
+            files.update.enhancedLyrics = content;
+            files.enhanced++;
+          }
+          lyricsByTrack.set(track.id, files);
         }
       } catch {
         counts[kind === "lrc" ? "lrcFailed" : "enhancedFailed"]++;
+      }
+    }
+    let reviewCount = 0;
+    for (const [id, { update, lrc, enhanced }] of lyricsByTrack) {
+      try {
+        if (await receiveLyrics(id, update, true)) reviewCount++;
+        counts.lrc += lrc;
+        counts.enhanced += enhanced;
+      } catch {
+        counts.lrcFailed += lrc;
+        counts.enhancedFailed += enhanced;
       }
     }
     notify(
@@ -276,6 +358,7 @@ export async function importMusic(
         counts.reconnected && `已连接 ${counts.reconnected} 首`,
         counts.lrc && `已匹配 ${counts.lrc} 份歌词`,
         counts.enhanced && `已匹配 ${counts.enhanced} 份翻译与注音`,
+        reviewCount && `${reviewCount} 首有歌词差异，已保留手动修订`,
         counts.unmatched &&
           `${counts.unmatched} 份歌词未找到唯一同名歌曲，请在对应歌曲的歌词页导入`,
         counts.lrcFailed && `${counts.lrcFailed} 份 LRC 歌词读取或保存失败`,
@@ -307,31 +390,17 @@ export async function importFolder(directory: MusicDirectoryHandle) {
   await importMusic(folder.incoming, { skipped: folder.skipped });
 }
 
-export async function saveLyrics(id: string, lyrics: string) {
-  const track = findTrack(id);
-  if (track) await storeTrack(withLyrics(track, lyrics));
-}
-
-export async function saveEnhancedLyrics(
-  id: string,
-  enhancedLyrics: EnhancedLyrics,
-) {
-  const track = findTrack(id);
-  if (track) await storeTrack({ ...track, enhancedLyrics });
-}
-
 // The lyrics page's manual import, for one song.
 export async function replaceLyrics(id: string, file: File) {
   try {
-    if (isEnhancedLyrics(file.name))
-      await saveEnhancedLyrics(id, await readEnhancedLyrics(file));
-    else if (/\.(lrc|txt)$/i.test(file.name))
-      await saveLyrics(id, await file.text());
+    let update: LyricUpdate;
+    if (isEnhancedLyrics(file.name)) update = { enhancedLyrics: await readEnhancedLyrics(file) };
+    else if (/\.(lrc|txt)$/i.test(file.name)) update = { lyrics: await file.text() };
     else {
       notify("请选择 LRC、TXT 或 .lyrics.json 歌词增强文件");
       return;
     }
-    notify("歌词已保存");
+    notify((await receiveLyrics(id, update)) ? "" : "歌词已保存");
   } catch (error) {
     notify(error instanceof Error ? error.message : "歌词保存失败，请重试");
   }
@@ -350,7 +419,7 @@ export async function syncTrackLyrics(
   useMusic.setState({ importing: "正在同步歌词…" });
   try {
     let candidates: File[],
-      source: Partial<Track> = {};
+      source: LyricUpdate = {};
     if (incoming) {
       const { song, siblings, sourcePath } = await findSongSiblings(
         track,
@@ -393,12 +462,14 @@ export async function syncTrackLyrics(
     const enhancedLyrics = enhanced[0]
       ? await readEnhancedLyrics(enhanced[0])
       : undefined;
-    const latest = findTrack(id);
-    if (!latest) return "done";
-    let updated = { ...latest, ...source };
-    if (lyrics !== undefined) updated = withLyrics(updated, lyrics);
-    if (enhancedLyrics) updated = { ...updated, enhancedLyrics };
-    await storeTrack(updated);
+    if (lyrics !== undefined) source.lyrics = lyrics;
+    if (enhancedLyrics) source.enhancedLyrics = enhancedLyrics;
+    if (!candidates.length) {
+      await writeLyrics(async () => {
+        const latest = findTrack(id);
+        if (latest) await storeTrack({ ...latest, ...source });
+      });
+    } else if (await receiveLyrics(id, source)) return "done";
     notify(
       candidates.length
         ? `已同步${[lrc.length && "歌词", enhanced.length && "翻译与注音"].filter(Boolean).join("、")}`
@@ -442,18 +513,21 @@ export async function syncLyricsFromFolder(
 }
 
 export async function removeTrack(id: string) {
-  if (useMusic.getState().current === id) unload();
-  await del(id, database);
-  forgetFile(id);
-  releaseCover(findTrack(id)?.cover);
-  useMusic.setState((s) => ({
-    tracks: s.tracks.filter((t) => t.id !== id),
-    favorites: s.favorites.filter((t) => t !== id),
-    queue: s.queue.filter((t) => t !== id),
-    history: s.history.filter((t) => t !== id),
-    playlists: s.playlists.map((p) => ({
-      ...p,
-      tracks: p.tracks.filter((t) => t !== id),
-    })),
-  }));
+  await writeLyrics(async () => {
+    if (useMusic.getState().current === id) unload();
+    await del(id, database);
+    clearLyricReview(id);
+    forgetFile(id);
+    releaseCover(findTrack(id)?.cover);
+    useMusic.setState((s) => ({
+      tracks: s.tracks.filter((t) => t.id !== id),
+      favorites: s.favorites.filter((t) => t !== id),
+      queue: s.queue.filter((t) => t !== id),
+      history: s.history.filter((t) => t !== id),
+      playlists: s.playlists.map((p) => ({
+        ...p,
+        tracks: p.tracks.filter((t) => t !== id),
+      })),
+    }));
+  });
 }

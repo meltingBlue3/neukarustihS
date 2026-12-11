@@ -1,6 +1,6 @@
 // Small building blocks shared across the interface.
 import { useEffect, useRef } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { X } from "lucide-react";
 import { coverUrl } from "../music/covers";
 import { useNotice } from "../notice";
@@ -60,12 +60,17 @@ export function Modal({
   title,
   onClose,
   children,
+  className = "",
+  style,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  className?: string;
+  style?: CSSProperties;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdropPress = useRef(false);
   const notice = useNotice((s) => s.message);
   useEffect(() => {
     const dialog = ref.current;
@@ -75,11 +80,17 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={`modal ${className}`}
+      style={style}
       aria-label={title}
-      onCancel={onClose}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onPointerDown={(event) => { backdropPress.current = event.target === ref.current; }}
+      onPointerCancel={() => { backdropPress.current = false; }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        // Releasing a long press that opened this dialog can dispatch a click
+        // onto its backdrop. Only dismiss presses that started there.
+        if (backdropPress.current && e.target === ref.current) onClose();
+        backdropPress.current = false;
       }}
     >
       <section>

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { writeFileSync, mkdirSync, copyFileSync, unlinkSync } from "node:fs";
+import { writeFileSync, mkdirSync, copyFileSync, unlinkSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PERMISSION_TIMEOUT_MS } from "../src/music/files";
 
@@ -289,6 +289,83 @@ test("enhanced lyrics import together, seek, preserve settings offline and rejec
   );
 });
 
+test("lyric editor auditions, persists one repeated reading, and protects it on re-import", async ({ page, context }) => {
+  const lines = [
+    { timeMs: 1000, text: "また明日", translation: "明天见", segments: [{ text: "また" }, { text: "明日", reading: "あした" }] },
+    { timeMs: 5000, text: "また明日", translation: "明天见", segments: [{ text: "また" }, { text: "明日", reading: "あした" }] },
+    { timeMs: 9000, text: "夜", translation: "夜", segments: [{ text: "夜", reading: "よる" }] },
+  ];
+  const sidecar = (contents: typeof lines) => ({
+    name: "Midnight Test.lyrics.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "neukarustihs-lyrics", version: 1, lines: contents })),
+  });
+  await page.goto("./");
+  await page.getByTestId("music-input").setInputFiles([first]);
+  await expect(page.locator(".toast")).toContainText("已导入 1 首");
+  await page.getByTestId("music-input").setInputFiles(sidecar(lines));
+  await expect(page.locator(".toast")).toContainText("已匹配 1 份翻译与注音");
+  await page.locator(".track-main").click();
+  await page.locator(".mini-song").click();
+  const player = page.locator(".mobile-player");
+  await player.getByRole("button", { name: "暂停", exact: true }).click();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await context.setOffline(true);
+  await player.getByRole("button", { name: "歌词", exact: true }).click();
+  await player.getByRole("button", { name: "修订歌词", exact: true }).click();
+  await player.getByRole("button", { name: "修订 00:05.00 また明日" }).click();
+  const sheet = page.locator(".lyric-editor");
+  await expect(sheet).toContainText("同句第 2/2 处");
+  await sheet.getByRole("button", { name: "从前 2 秒试听" }).click();
+  await expect(sheet.getByRole("button", { name: /暂停试听/ })).toBeVisible();
+  await sheet.getByRole("button", { name: /暂停试听/ }).click();
+  await sheet.getByRole("button", { name: "编辑「明日」注音" }).click();
+  await sheet.getByRole("textbox", { name: "「明日」的注音" }).fill("あす");
+  await sheet.getByRole("textbox", { name: "中文译文" }).fill("明日再会");
+  await sheet.getByRole("button", { name: "保存本句" }).click();
+  await expect(sheet).toHaveCount(0);
+  await player.getByRole("button", { name: "完成", exact: true }).click();
+  await expect(player.locator("ruby rt")).toHaveText(["あした", "あす", "よる"]);
+  await context.setOffline(false);
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator(".track-row")).toHaveCount(1);
+  await page.locator(".mini-song").click();
+  await player.getByRole("button", { name: "歌词", exact: true }).click();
+  await expect(player.locator("ruby rt")).toHaveText(["あした", "あす", "よる"]);
+  await context.setOffline(false);
+
+  const changed = lines.with(2, { ...lines[2], translation: "深夜" });
+  const replacement = page.waitForEvent("filechooser");
+  await player.getByRole("button", { name: "更换歌词" }).click();
+  await (await replacement).setFiles(sidecar(changed));
+  const conflict = page.getByRole("dialog", { name: "发现不同版本的歌词" });
+  await expect(conflict.getByRole("radio", { name: /保留手动修订/ })).toBeChecked();
+  await expect(conflict.getByRole("checkbox", { name: /另外 1 句/ })).toBeChecked();
+  await conflict.getByRole("button", { name: /确认同步/ }).click();
+  await expect(player.locator(".lyric-translation")).toHaveText(["明天见", "明日再会", "深夜"]);
+
+  await player.getByRole("button", { name: "导出", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "下载 .lyrics.json" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Midnight Test.lyrics.json");
+  const exported = JSON.parse(readFileSync((await file.path())!, "utf8")) as { lines: typeof lines };
+  expect(exported.lines.map((line) => line.translation)).toEqual(["明天见", "明日再会", "深夜"]);
+  expect(exported.lines[1].segments[1].reading).toBe("あす");
+  await player.getByRole("button", { name: "收起播放器" }).click();
+  await page.getByTestId("music-input").setInputFiles(sidecar(changed));
+  await expect(page.getByRole("button", { name: "查看差异", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "查看差异", exact: true }).click();
+  await conflict.getByRole("radio", { name: /采用文件版本/ }).check();
+  await conflict.getByRole("button", { name: /确认同步/ }).click();
+  await page.locator(".mini-song").click();
+  await player.getByRole("button", { name: "歌词", exact: true }).click();
+  await expect(player.locator("ruby rt")).toHaveText(["あした", "あした", "よる"]);
+});
+
 test("mobile cover and lyrics keep controls fixed and support horizontal touch swipes", async ({
   browser,
 }) => {
@@ -365,6 +442,17 @@ test("mobile cover and lyrics keep controls fixed and support horizontal touch s
   await expect(player.getByRole("slider", { name: "播放进度" })).toHaveValue(
     "3",
   );
+  const targetLine = player.getByRole("button", { name: "Lyric line 4", exact: true });
+  await targetLine.scrollIntoViewIfNeeded();
+  const targetBox = (await targetLine.boundingBox())!;
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: targetBox.x + targetBox.width / 2, y: targetBox.y + targetBox.height / 2 }],
+  });
+  await expect(page.locator(".lyric-editor")).toContainText("00:04.00");
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.locator(".lyric-editor").getByRole("button", { name: "取消", exact: true }).click();
+  await expect(player.getByRole("slider", { name: "播放进度" })).toHaveValue("3");
   for (const viewport of [
     { width: 320, height: 640 },
     { width: 412, height: 820 },

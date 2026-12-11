@@ -38,6 +38,8 @@ let preroll: Preroll | undefined;
 // Bumped by every play or pause, so a slow file lookup cannot resume a track
 // the user has moved on from.
 let playVersion = 0;
+let auditionEnd: number | undefined;
+let auditionVersion: number | undefined;
 let sleepTimeout: ReturnType<typeof setTimeout> | undefined;
 
 const standby = () => (audio === decks[0] ? decks[1] : decks[0]);
@@ -85,6 +87,7 @@ function nextAfterCurrent() {
 }
 
 function maybePreroll() {
+  if (auditionEnd !== undefined) return;
   const remaining = audio.duration - audio.currentTime;
   if (preroll) {
     // Seeking back from the ending postpones the early start.
@@ -124,10 +127,14 @@ export async function play(
   id: string,
   context?: string[],
   fromHistory = false,
+  startAt?: number,
+  stopAt?: number,
 ) {
   const track = trackIndex(useMusic.getState().tracks).get(id);
   if (!track) return;
   const version = ++playVersion;
+  auditionVersion = stopAt === undefined ? undefined : version;
+  auditionEnd = undefined;
   try {
     const file = await getTrackFile(track);
     if (version !== playVersion) return;
@@ -173,6 +180,13 @@ export async function play(
     else if (!state.queue.includes(id))
       useMusic.setState({ queue: state.tracks.map((t) => t.id) });
     showInSystemControls(track);
+    if (startAt !== undefined) {
+      cancelPreroll();
+      audio.currentTime = Math.max(0, Math.min(startAt, Number.isFinite(audio.duration) ? audio.duration : Infinity));
+      useMusic.setState({ position: audio.currentTime });
+    }
+    auditionEnd = stopAt;
+    audio.loop = stopAt === undefined && state.playbackMode === "one";
     await audio.play();
     if (version === playVersion) retire(standby());
   } catch (error) {
@@ -188,13 +202,24 @@ export async function play(
         ? "请点击播放，或重新授权音乐文件访问。"
         : "暂时无法播放。请重新连接文件，或尝试浏览器支持的音频格式。",
     );
+  } finally {
+    if (version === auditionVersion && auditionEnd === undefined) auditionVersion = undefined;
   }
+}
+
+export const playLyricAt = (id: string, time: number) => play(id, undefined, false, time);
+export const auditionLyric = (id: string, start: number, end: number) => play(id, undefined, false, start, end);
+export function stopLyricAudition() {
+  if (auditionVersion === playVersion) pause();
 }
 
 export function pause() {
   ++playVersion;
+  auditionEnd = undefined;
+  auditionVersion = undefined;
   cancelPreroll();
   for (const deck of decks) deck.pause();
+  audio.loop = useMusic.getState().playbackMode === "one";
 }
 
 export function togglePlay() {
@@ -322,6 +347,10 @@ for (const deck of decks) {
           position: Math.min(deck.currentTime, deck.duration),
         });
       }
+      if (auditionEnd !== undefined && deck.currentTime >= auditionEnd) {
+        pause();
+        return;
+      }
       maybePreroll();
     }),
   );
@@ -335,6 +364,7 @@ for (const deck of decks) {
   deck.addEventListener(
     "ended",
     onAir(() => {
+      if (auditionEnd !== undefined) { pause(); return; }
       const next = preroll?.id ?? nextAfterCurrent();
       if (next) void play(next);
     }),
@@ -350,7 +380,7 @@ for (const deck of decks) {
 // Single repeat loops in place so the song never ends and leaves the session.
 useMusic.subscribe((s, previous) => {
   if (s.playbackMode !== previous.playbackMode)
-    audio.loop = s.playbackMode === "one";
+    audio.loop = auditionEnd === undefined && s.playbackMode === "one";
   // A new order may change the next song; prepare it again.
   if (s.playbackMode !== previous.playbackMode || s.queue !== previous.queue)
     cancelPreroll();

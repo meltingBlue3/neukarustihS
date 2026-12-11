@@ -1,15 +1,19 @@
 import { removeTrack } from "../../music/library";
-import { useMusic } from "../../music/store";
+import { trackIndex, useMusic } from "../../music/store";
 import { closeAllDialogs, navigate, useUi } from "../state";
 import type { Dialog } from "../state";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ImportDialog } from "./ImportDialog";
+import { LyricEditor } from "./LyricEditor";
+import { LyricExportDialog, LyricSyncReview } from "./LyricFileDialogs";
+import { LyricOverviewDialog } from "../player/LyricOverview";
 import { PlaylistFormDialog } from "./PlaylistFormDialog";
 import { QueueDialog } from "./QueueDialog";
 import { SyncLyricsDialog } from "./SyncLyricsDialog";
 import { TrackActionsDialog } from "./TrackActionsDialog";
 
 function DialogView({ dialog }: { dialog: Dialog }) {
+  const track = useMusic((s) => "trackId" in dialog ? trackIndex(s.tracks).get(dialog.trackId) : undefined);
   switch (dialog.kind) {
     case "import":
       return <ImportDialog />;
@@ -26,6 +30,12 @@ function DialogView({ dialog }: { dialog: Dialog }) {
       );
     case "syncLyrics":
       return <SyncLyricsDialog trackId={dialog.trackId} />;
+    case "lyricOverview":
+      return track ? <LyricOverviewDialog track={track} /> : null;
+    case "lyricEditor":
+      return track ? <LyricEditor track={track} lineKey={dialog.lineKey} /> : null;
+    case "lyricExport":
+      return track ? <LyricExportDialog track={track} /> : null;
     case "removeTrack":
       return (
         <ConfirmDialog
@@ -55,7 +65,7 @@ function DialogView({ dialog }: { dialog: Dialog }) {
 // Every open dialog, the most recent on top.
 export function DialogHost() {
   const dialogs = useUi((s) => s.dialogs);
-  return dialogs.map((dialog, i) => (
+  return <>{dialogs.map((dialog, i) => (
     <DialogView key={`${i}-${dialog.kind}`} dialog={dialog} />
-  ));
+  ))}<LyricSyncReview /></>;
 }

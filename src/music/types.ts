@@ -1,4 +1,5 @@
 import type { EnhancedLyrics } from "./lyrics";
+import type { LyricRevision } from "./lyricEdits";
 
 export type MusicHandle = FileSystemFileHandle & {
   queryPermission: (options: { mode: "read" }) => Promise<PermissionState>;
@@ -26,6 +27,7 @@ export interface Track {
   cover?: Blob;
   lyrics?: string;
   enhancedLyrics?: EnhancedLyrics;
+  lyricRevision?: LyricRevision;
   handle?: MusicHandle;
   // The song's own folder, kept to re-read its lyric sidecars later.
   directoryHandle?: MusicDirectoryHandle;

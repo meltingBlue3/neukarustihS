@@ -1,17 +1,20 @@
 import {
   Check,
+  Download,
   Heart,
   ListMusic,
+  Pencil,
   Plus,
   RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
-import { syncTrackLyrics } from "../../music/library";
+import { editedLyricRows } from "../../music/lyricEdits";
 import { enqueue } from "../../music/playback";
 import { trackIndex, useMusic } from "../../music/store";
 import { notify } from "../../notice";
 import { Modal } from "../common";
+import { openLyricDialog, startLyricSync } from "../lyricActions";
 import { closeAllDialogs, closeDialog, openDialog, useUi } from "../state";
 
 export function TrackActionsDialog({ trackId }: { trackId: string }) {
@@ -24,6 +27,8 @@ export function TrackActionsDialog({ trackId }: { trackId: string }) {
     playlists.find((p) => p.id === s.playlistId),
   );
   if (!track) return null;
+  const timed = editedLyricRows(track).some(({line}) => !!line.text);
+  const revised = Object.keys(track.lyricRevision?.edits ?? {}).length;
   const music = useMusic.getState();
   return (
     <Modal title={track.title} onClose={closeDialog}>
@@ -46,18 +51,22 @@ export function TrackActionsDialog({ trackId }: { trackId: string }) {
           <ListMusic size={19} />
           加入播放队列
         </button>
+        {timed && <button onClick={() => openLyricDialog({ kind: "lyricOverview", trackId })}>
+          <Pencil size={18} /> 逐句修订歌词
+        </button>}
         <button
           disabled={busy}
-          onClick={async () => {
+          onClick={() => {
             closeAllDialogs();
-            notify("");
-            if ((await syncTrackLyrics(trackId)) === "needs-folder")
-              openDialog({ kind: "syncLyrics", trackId });
+            void startLyricSync(trackId);
           }}
         >
           <RefreshCw size={19} />
-          同步歌词
+          <span>同步歌词{revised > 0 && <small className="lyric-track-revised">{revised} 处手动修订受到保护</small>}</span>
         </button>
+        {timed && <button onClick={() => openLyricDialog({ kind: "lyricExport", trackId })}>
+          <Download size={18} /> 导出歌词
+        </button>}
         <p className="action-label">添加到歌单</p>
         {playlists.map((p) => (
           <button

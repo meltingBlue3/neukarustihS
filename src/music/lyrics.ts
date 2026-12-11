@@ -13,40 +13,31 @@ export interface EnhancedLyricLine {
 export interface EnhancedLyrics {
   format: "neukarustihs-lyrics";
   version: 1;
+  language?: string;
+  translationLanguage?: string;
+  notes?: string[];
   lines: EnhancedLyricLine[];
 }
 
-// One displayed line, from either an LRC or an enhanced lyrics file.
-export interface LyricLine {
+interface LrcLine {
   time: number;
   text: string;
-  translation?: string;
-  segments?: LyricSegment[];
 }
 
-export function parseLrc(text: string): LyricLine[] {
+export function parseLrc(text: string, emptyText = "♪"): LrcLine[] {
   const offset = Number(text.match(/\[offset:\s*(-?\d+)\]/i)?.[1] ?? 0) / 1000;
-  const result: LyricLine[] = [];
+  const result: LrcLine[] = [];
   for (const line of text.split(/\r?\n/)) {
     const stamps = [...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
     const content = line.replace(/\[[^\]]*\]/g, "").trim();
     for (const stamp of stamps)
       result.push({
         time: Math.max(0, Number(stamp[1]) * 60 + Number(stamp[2]) + offset),
-        text: content || "♪",
+        text: content || emptyText,
       });
   }
   return result.sort((a, b) => a.time - b.time);
 }
-
-// Enhanced lyrics take precedence: they carry the full timeline themselves.
-export const lyricLines = (
-  lyrics?: string,
-  enhanced?: EnhancedLyrics,
-): LyricLine[] =>
-  enhanced
-    ? enhanced.lines.map((line) => ({ ...line, time: line.timeMs / 1000 }))
-    : parseLrc(lyrics || "");
 
 export const isEnhancedLyrics = (name: string) => /\.lyrics\.json$/i.test(name);
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -109,6 +100,9 @@ export function parseEnhancedLyrics(text: string): EnhancedLyrics {
   return {
     format: "neukarustihs-lyrics",
     version: 1,
+    ...(string(value.language) ? { language: value.language } : {}),
+    ...(string(value.translationLanguage) ? { translationLanguage: value.translationLanguage } : {}),
+    ...(Array.isArray(value.notes) && value.notes.every(string) ? { notes: value.notes } : {}),
     lines: lines.sort((a, b) => a.timeMs - b.timeMs),
   };
 }
