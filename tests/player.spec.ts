@@ -366,6 +366,60 @@ test("lyric editor auditions, persists one repeated reading, and protects it on 
   await expect(player.locator("ruby rt")).toHaveText(["あした", "あした", "よる"]);
 });
 
+test("lyric revision opens near the playback position and keeps adjacent lines reachable", async ({ page }) => {
+  await page.goto("./");
+  await page.getByTestId("music-input").setInputFiles(first);
+  await expect(page.locator(".toast")).toContainText("已导入 1 首");
+  await page.getByTestId("music-input").setInputFiles({
+    name: "Midnight Test.lrc",
+    mimeType: "text/plain",
+    buffer: Buffer.from(Array.from({ length: 20 }, (_, i) => {
+      const text = i === 17 || i === 18 ? "" : `Lyric ${i}`;
+      return `[00:${String(i).padStart(2, "0")}.00]${text}`;
+    }).join("\n")),
+  });
+  await expect(page.locator(".toast")).toContainText("已匹配 1 份歌词");
+  await page.locator(".track-main").click();
+  await page.locator(".mini-song").click();
+  const player = page.locator(".mobile-player");
+  const progress = player.getByRole("slider", { name: "播放进度" });
+  await player.getByRole("button", { name: "暂停", exact: true }).click();
+  await player.getByRole("button", { name: "歌词", exact: true }).click();
+  await player.getByRole("button", { name: "Lyric 13", exact: true }).click();
+  await expect(progress).toHaveValue("13");
+  await player.getByRole("button", { name: "修订歌词", exact: true }).click();
+
+  const overview = player.locator(".lyric-overview");
+  const nearby = overview.locator("[aria-current=location]");
+  const previous = overview.getByRole("button", { name: "修订 00:12.00 Lyric 12" });
+  await expect(nearby).toHaveText("Lyric 13");
+  await expect(previous).toBeInViewport();
+  await expect(nearby).toBeInViewport({ ratio: 1 });
+  await expect(overview.getByRole("button", { name: "修订 00:14.00 Lyric 14" })).toBeInViewport();
+
+  const scroll = await overview.evaluate((element) => element.scrollTop);
+  expect(scroll).toBeGreaterThan(0);
+  await player.getByRole("button", { name: "播放", exact: true }).click();
+  await expect.poll(async () => Number(await progress.inputValue())).toBeGreaterThanOrEqual(14);
+  await player.getByRole("button", { name: "暂停", exact: true }).click();
+  await expect(nearby).toHaveText("Lyric 13");
+  expect(await overview.evaluate((element) => element.scrollTop)).toBe(scroll);
+
+  await previous.click();
+  await expect(page.locator(".lyric-editor")).toContainText("00:12.00");
+  await page.locator(".lyric-editor").getByRole("button", { name: "取消", exact: true }).click();
+  await expect(nearby).toBeInViewport({ ratio: 1 });
+  await player.getByRole("button", { name: "完成", exact: true }).click();
+  await player.locator(".lyric").nth(18).click();
+  await expect(progress).toHaveValue("18");
+  await player.getByRole("button", { name: "收起播放器", exact: true }).click();
+  await page.getByRole("button", { name: "Midnight Test 更多操作" }).click();
+  await page.getByRole("button", { name: "逐句修订歌词" }).click();
+  const libraryNearby = page.locator(".lyric-overview-dialog [aria-current=location]");
+  await expect(libraryNearby).toHaveText("Lyric 19");
+  await expect(libraryNearby).toBeInViewport({ ratio: 1 });
+});
+
 test("mobile cover and lyrics keep controls fixed and support horizontal touch swipes", async ({
   browser,
 }) => {

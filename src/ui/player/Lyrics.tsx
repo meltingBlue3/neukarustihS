@@ -20,7 +20,7 @@ export function Lyrics({
   onImport: () => void;
   editing?: boolean;
 }) {
-  const position = useMusic((s) => s.position);
+  const position = useMusic((s) => editing ? 0 : s.position);
   const showTranslation = useMusic((s) => s.showTranslation);
   const showFurigana = useMusic((s) => s.showFurigana);
   const rows = useMemo(() => track ? editedLyricRows(track) : [], [track]);
@@ -46,7 +46,7 @@ export function Lyrics({
       block: "center",
     });
   }, [active, track?.id, rows, showTranslation, showFurigana, editing]);
-  if (track && editing) return <LyricOverview track={track} />;
+  if (track && editing) return <LyricOverview key={track.id} track={track} />;
   if (!track || (!track.lyrics && !rows.length))
     return (
       <div className="lyrics-empty">

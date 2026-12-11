@@ -2154,6 +2154,9 @@ select {
 }
 .lyric-overview-row.revised { border-inline-start: 3px solid var(--lime); background: #d8f36a12; }
 .lyric-overview-row.revised .lyric-row-original { color: var(--lime); }
+.lyric-overview-row.anchored { outline: 1px solid #9babff9c; outline-offset: -1px; }
+.lyric-overview-row.anchored:not(.revised) { background: #9babff1a; }
+.lyric-overview-row.anchored .lyric-row-time time { color: #c9d2ff; }
 .lyric-overview-row.interlude { border-style: dashed; min-height: 40px; background: none; color: #949bb3; font-size: 12px; }
 .lyric-row-time { min-height: 44px; text-align: left; padding: 5px; }
 .lyric-row-time time,
