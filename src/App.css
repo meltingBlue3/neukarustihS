@@ -193,13 +193,6 @@ main {
   letter-spacing: 1.4px;
   color: #858694;
 }
-.topbar-right .icon-button {
-  border: 1px solid var(--line);
-  height: 34px;
-  width: 34px;
-  min-width: 34px;
-  border-radius: 50%;
-}
 .mobile-brand {
   display: none;
 }
@@ -314,20 +307,6 @@ h1 {
   color: #b4b9cb;
   max-width: 280px;
 }
-.welcome-actions {
-  display: flex;
-  gap: 19px;
-  align-items: center;
-  margin-top: 20px;
-}
-.welcome-actions .primary {
-  font-size: 12px;
-  padding: 9px 13px;
-  min-height: 36px;
-}
-.welcome-actions .text-button {
-  font-size: 12px;
-}
 .welcome-art {
   width: 39%;
   position: relative;
@@ -375,9 +354,6 @@ h1 {
 .welcome.compact h2 {
   font-size: 23px;
   margin: 13px 0 5px;
-}
-.welcome.compact .welcome-actions {
-  margin-top: 14px;
 }
 .library-toolbar {
   display: flex;
@@ -527,10 +503,8 @@ select {
   color: #818391;
   line-height: 1.9;
 }
-.empty-library .text-button {
-  font-size: 12px;
-  color: #bdc7ef;
-  margin-top: 10px;
+.empty-library .secondary {
+  margin-top: 16px;
 }
 .library-foot {
   border-top: 1px solid var(--line);
@@ -1071,18 +1045,6 @@ select {
   font-size: 12px;
   margin-top: 7px;
 }
-.new-playlist-card {
-  border: 1px dashed #424655;
-  border-radius: 7px;
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  color: #8c93aa;
-  gap: 17px;
-  font-size: 12px;
-}
 .settings-list {
   display: flex;
   flex-direction: column;
@@ -1325,6 +1287,11 @@ select {
   z-index: 90;
   font-size: 13px;
 }
+.import-status > .icon-button {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+}
 .drop-overlay {
   position: fixed;
   inset: 14px;
@@ -1505,9 +1472,6 @@ select {
     font-size: 21px;
     letter-spacing: -0.8px;
   }
-  .mobile-brand svg {
-    color: var(--lime);
-  }
   .topbar-right {
     gap: 11px;
   }
@@ -1553,15 +1517,6 @@ select {
   .welcome-art {
     width: 36%;
   }
-  .welcome-actions {
-    gap: 16px;
-  }
-  .welcome-actions .primary {
-    font-size: 12px;
-  }
-  .welcome-actions .text-button {
-    font-size: 12px;
-  }
   .library-toolbar {
     flex-wrap: wrap;
     margin-top: 20px;
@@ -1605,9 +1560,6 @@ select {
     font-size: 16px;
   }
   .empty-library p {
-    font-size: 12px;
-  }
-  .empty-library .text-button {
     font-size: 12px;
   }
   .library-foot {
@@ -1743,6 +1695,8 @@ select {
     width: 21px;
   }
   .modal:has(.mobile-player) {
+    position: fixed;
+    inset: 0;
     width: 100%;
     height: 100dvh;
     max-height: 100dvh;
@@ -1758,6 +1712,14 @@ select {
   .modal:has(.mobile-player) > section > header {
     display: none;
   }
+  .modal:has(.mobile-player) .modal-notice {
+    position: absolute;
+    bottom: 18px;
+    left: 20px;
+    right: 20px;
+    margin: 0;
+    box-shadow: 0 8px 30px #0006;
+  }
   .mobile-player {
     min-height: 100dvh;
     padding: calc(15px + env(safe-area-inset-top)) 28px
@@ -1766,6 +1728,7 @@ select {
     margin: auto;
     display: flex;
     flex-direction: column;
+    overflow-x: hidden;
   }
   .mobile-player .player-top {
     margin-bottom: 20px;
@@ -1851,10 +1814,6 @@ select {
   .playlist-cover svg {
     width: 45px;
   }
-  .new-playlist-card {
-    font-size: 11px;
-    gap: 12px;
-  }
   .settings-list section {
     padding: 22px 19px;
   }
@@ -1927,16 +1886,6 @@ select {
   .welcome-copy > .eyebrow {
     font-size: 7px;
     letter-spacing: 1.1px;
-  }
-  .welcome-actions {
-    gap: 12px;
-  }
-  .welcome-actions .primary {
-    font-size: 11px;
-    padding: 10px;
-  }
-  .welcome-actions .text-button {
-    font-size: 11px;
   }
   .vertical-note {
     right: 7px;
@@ -2033,21 +1982,6 @@ select {
   border-radius: 6px;
   color: #c5cde1;
   background: #252c3d;
-}
-.modal:has(.mobile-player) {
-  position: fixed;
-  inset: 0;
-}
-.modal:has(.mobile-player) .modal-notice {
-  position: absolute;
-  bottom: 18px;
-  left: 20px;
-  right: 20px;
-  margin: 0;
-  box-shadow: 0 8px 30px #0006;
-}
-.mobile-player {
-  overflow-x: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   *,

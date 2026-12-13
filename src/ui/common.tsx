@@ -74,7 +74,7 @@ export function Modal({
   const notice = useNotice((s) => s.message);
   useEffect(() => {
     const dialog = ref.current;
-    dialog?.showModal();
+    if (dialog && !dialog.open) dialog.showModal();
     return () => dialog?.close();
   }, []);
   return (

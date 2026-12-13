@@ -25,6 +25,7 @@ export interface MusicState {
   // Status of the running import or lyric sync; only one runs at a time.
   importing: string;
   sleepUntil: number | null;
+  sleepMinutes: number | null;
   toggleFavorite: (id: string) => void;
   createPlaylist: (name: string) => string;
   updatePlaylist: (id: string, name: string) => void;
@@ -52,6 +53,11 @@ function preferenceStorage(): PersistStorage<Preferences> {
   let saved: StorageValue<Preferences> | undefined;
   return {
     ...json,
+    getItem(name) {
+      const value = json.getItem(name);
+      if (value && !(value instanceof Promise)) saved = value;
+      return value;
+    },
     setItem(name, value) {
       if (
         saved &&
@@ -59,8 +65,17 @@ function preferenceStorage(): PersistStorage<Preferences> {
         shallow(saved.state, value.state)
       )
         return;
-      saved = value;
-      return json.setItem(name, value);
+      try {
+        const result = json.setItem(name, value);
+        saved = value;
+        return result;
+      } catch {
+        /* Storage can be full or unavailable; keep running in memory. */
+      }
+    },
+    removeItem(name) {
+      saved = undefined;
+      return json.removeItem(name);
     },
   };
 }
@@ -83,6 +98,7 @@ export const useMusic = create<MusicState>()(
       ready: false,
       importing: "",
       sleepUntil: null,
+      sleepMinutes: null,
       toggleFavorite: (id) =>
         setState((s) => ({
           favorites: s.favorites.includes(id)
@@ -184,5 +200,10 @@ export function trackIndex(tracks: Track[]) {
   return index;
 }
 export const useTrackIndex = () => useMusic((s) => trackIndex(s.tracks));
+export function countKnown(ids: string[], index: Map<string, Track>) {
+  let count = 0;
+  for (const id of ids) if (index.has(id)) count++;
+  return count;
+}
 export const currentTrack = (s: MusicState) =>
   s.current ? trackIndex(s.tracks).get(s.current) : undefined;

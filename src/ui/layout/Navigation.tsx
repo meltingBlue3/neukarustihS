@@ -4,11 +4,10 @@ import {
   Library,
   ListMusic,
   Plus,
-  Settings2,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
-import { useMusic } from "../../music/store";
+import { countKnown, useMusic, useTrackIndex } from "../../music/store";
 import { IconButton } from "../common";
 import { useOnline, usePageTitle, useShownPlaylist } from "../hooks";
 import { navigate, openDialog, openPlaylist, useUi } from "../state";
@@ -27,7 +26,9 @@ export function Sidebar() {
   const view = useUi((s) => s.view),
     playlistId = useUi((s) => s.playlistId);
   const playlists = useMusic((s) => s.playlists),
-    favoriteCount = useMusic((s) => s.favorites.length);
+    favorites = useMusic((s) => s.favorites),
+    index = useTrackIndex();
+  const favoriteCount = countKnown(favorites, index);
   const shownPlaylist = useShownPlaylist();
   return (
     <aside className="sidebar">
@@ -85,7 +86,7 @@ export function Sidebar() {
             >
               <span className="playlist-dot">#</span>
               <span>{p.name}</span>
-              <small>{p.tracks.length}</small>
+              <small>{countKnown(p.tracks, index)}</small>
             </button>
           ))
         ) : (
@@ -107,7 +108,7 @@ export function Sidebar() {
           className={view === "settings" ? "nav-link active" : "nav-link"}
           onClick={() => navigate("settings")}
         >
-          <Settings2 />
+          {links[3].icon}
           <span>设置</span>
         </button>
         <span className="sidebar-caption">

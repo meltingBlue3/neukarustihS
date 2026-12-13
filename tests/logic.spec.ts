@@ -77,6 +77,20 @@ test("lyric revisions protect individual occurrences through synchronization", (
   ]);
   expect(applyLyricUpdate(merged, update, new Set([second.key])).lyricRevision).toBeUndefined();
   expect(editedLyricRows(applyLyricUpdate(edited, { lyrics: "[00:01]また明日" })).map(({line}) => line.timeMs)).toEqual([1000, 2000]);
+  const single = track("one", "One.flac", undefined, { lyrics: "[00:01]Only" });
+  const singleRow = editedLyricRows(single)[0];
+  const editedSingle = withLyricEdit(single, singleRow.key, singleRow.line, {
+    ...singleRow.line, text: "Edited", segments: [{ text: "Edited" }],
+  });
+  const cleared = applyLyricUpdate(
+    editedSingle,
+    { lyrics: "[00:05]Elsewhere", sourcePath: "Album/One.flac" },
+    new Set([singleRow.key]),
+    false,
+  );
+  expect(cleared.enhancedLyrics).toBeUndefined();
+  expect(cleared.lyrics).toBeUndefined();
+  expect(cleared.sourcePath).toBe("Album/One.flac");
   expect(reconcileLyricSegments([
     { text: "明日", reading: "あす" }, { text: "の" }, { text: "夜", reading: "よる" },
   ], "明日の朝")).toEqual([{ text: "明日", reading: "あす" }, { text: "の" }, { text: "朝" }]);
@@ -102,6 +116,11 @@ test("read permission is granted, refused, or given up after an unanswered promp
   ).toBe(false);
   const unanswered = handle("prompt", () => new Promise(() => {}));
   expect(await ensureReadPermission(unanswered, 20)).toBe(false);
+  let rejectLate!: (reason?: unknown) => void;
+  const lateFailure = handle("prompt", () => new Promise((_, reject) => { rejectLate = reject; }));
+  expect(await ensureReadPermission(lateFailure, 20)).toBe(false);
+  rejectLate(new Error("late browser rejection"));
+  await new Promise((resolve) => setTimeout(resolve, 10));
 });
 
 test("LRC offsets, multiple timestamps, and queue boundaries", () => {
@@ -110,9 +129,12 @@ test("LRC offsets, multiple timestamps, and queue boundaries", () => {
     { time: 1.7999999999999998, text: "hello" },
   ]);
   expect(parseLrc("[ar:Someone]\nnot timed")).toEqual([]);
-  expect(nextTrack(["a", "b"], "b", 1, "off")).toBeNull();
-  expect(nextTrack(["a", "b"], "b", 1, "all")).toBe("a");
-  expect(nextTrack([], null, 1, "all")).toBeNull();
+  expect(parseLrc("[00:01.00]Hey [Chorus]")).toEqual([
+    { time: 1, text: "Hey [Chorus]" },
+  ]);
+  expect(nextTrack(["a", "b"], "b", 1)).toBe("a");
+  expect(nextTrack(["a", "b"], "a", -1)).toBe("b");
+  expect(nextTrack([], null, 1)).toBeNull();
 });
 
 test("lyric sidecars match exactly one song by folder or name, ignoring case", () => {

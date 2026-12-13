@@ -35,7 +35,7 @@ export function TrackListSection() {
   const playlist = useShownPlaylist();
   const tracks = useMusic((s) => s.tracks),
     index = useTrackIndex(),
-    favorites = useMusic((s) => s.favorites),
+    favorites = useMusic((s) => (view === "favorites" ? s.favorites : undefined)),
     current = useMusic((s) => s.current),
     playing = useMusic((s) => s.playing);
   const [search, setSearch] = useState("");
@@ -46,7 +46,7 @@ export function TrackListSection() {
         .map((id) => index.get(id))
         .filter((t): t is Track => !!t);
     else if (view === "favorites") {
-      const liked = new Set(favorites);
+      const liked = new Set(favorites ?? []);
       list = tracks.filter((t) => liked.has(t.id));
     } else list = [...tracks];
     if (search) {

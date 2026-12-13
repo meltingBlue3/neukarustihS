@@ -38,8 +38,8 @@ export function visibleRows<Scroller extends Element | Window>(
   const total = virtualizer.getTotalSize();
   const style: CSSProperties = rows.length
     ? {
-        paddingTop: rows[0].start - margin,
-        paddingBottom: total - (rows[rows.length - 1].end - margin),
+        paddingTop: Math.max(0, rows[0].start - margin),
+        paddingBottom: Math.max(0, total - (rows[rows.length - 1].end - margin)),
       }
     : { paddingBottom: total };
   return { rows, style };

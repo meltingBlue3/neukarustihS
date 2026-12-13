@@ -18,9 +18,10 @@ export function PlaylistFormDialog({
   addTrackId?: string;
 }) {
   const playlist = useMusic((s) =>
-    s.playlists.find((p) => p.id === playlistId),
+    playlistId ? s.playlists.find((p) => p.id === playlistId) : undefined,
   );
   const [name, setName] = useState(playlist?.name ?? "");
+  if (playlistId && !playlist) return null;
   const music = useMusic.getState();
   return (
     <Modal title={playlist ? "编辑歌单" : "新建歌单"} onClose={closeDialog}>

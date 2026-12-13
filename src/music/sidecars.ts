@@ -23,6 +23,31 @@ export function lyricFileKind(songName: string, name: string) {
   return sidecarKey(name) === audioKey(songName) ? sidecarKind(name) : null;
 }
 
+interface SidecarIndex {
+  byPath: Map<string, Track[]>;
+  byName: Map<string, Track[]>;
+}
+const sidecarIndexes = new WeakMap<Track[], SidecarIndex>();
+function sidecarIndex(tracks: Track[]): SidecarIndex {
+  let index = sidecarIndexes.get(tracks);
+  if (!index) {
+    const byPath = new Map<string, Track[]>();
+    const byName = new Map<string, Track[]>();
+    const add = (map: Map<string, Track[]>, key: string, track: Track) => {
+      const list = map.get(key);
+      if (list) list.push(track);
+      else map.set(key, [track]);
+    };
+    for (const track of tracks) {
+      if (track.sourcePath) add(byPath, audioKey(track.sourcePath), track);
+      if (track.name) add(byName, audioKey(track.name), track);
+    }
+    index = { byPath, byName };
+    sidecarIndexes.set(tracks, index);
+  }
+  return index;
+}
+
 // Folder imports know each file's path, so a sidecar only matches the song in
 // its own directory, never a same-named song from another album; lone files
 // match by name. A sidecar belongs to exactly one song: prefer songs imported
@@ -35,10 +60,8 @@ export function findSidecarTrack(
 ) {
   const path = pathOf(sidecar);
   const key = sidecarKey(path || sidecar.file.name);
-  const candidates = tracks.filter((track) => {
-    const own = path ? track.sourcePath : track.name;
-    return !!own && audioKey(own) === key;
-  });
+  const { byPath, byName } = sidecarIndex(tracks);
+  const candidates = (path ? byPath : byName).get(key) ?? [];
   const together = candidates.filter((t) => importedTogether.has(t.id));
   const pool = together.length ? together : candidates;
   return pool.length === 1 ? pool[0] : undefined;

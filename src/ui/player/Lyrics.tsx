@@ -20,11 +20,13 @@ export function Lyrics({
   onImport: () => void;
   editing?: boolean;
 }) {
-  const position = useMusic((s) => editing ? 0 : s.position);
   const showTranslation = useMusic((s) => s.showTranslation);
   const showFurigana = useMusic((s) => s.showFurigana);
+  const importing = useMusic((s) => !!s.importing);
   const rows = useMemo(() => track ? editedLyricRows(track) : [], [track]);
-  const active = rows.findLastIndex(({line}) => line.timeMs / 1000 <= position);
+  const active = useMusic((s) =>
+    editing ? -1 : rows.findLastIndex(({ line }) => line.timeMs / 1000 <= s.position),
+  );
   const activeRef = useRef<HTMLButtonElement>(null);
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const suppressClick = useRef(0);
@@ -57,7 +59,7 @@ export function Lyrics({
           <br />
           跟随每一句，留在这一刻。
         </p>
-        <button className="secondary" disabled={!track} onClick={onImport}>
+        <button className="secondary" disabled={!track || importing} onClick={onImport}>
           <Plus size={16} />
           导入歌词
         </button>
@@ -109,9 +111,9 @@ export function Lyrics({
           <p className="plain-lyrics">{track.lyrics}</p>
         )}
         <div className="lyric-actions">
-          <button className="text-button" onClick={onImport}>更换歌词</button>
+          <button className="text-button" disabled={importing} onClick={onImport}>更换歌词</button>
           {rows.length > 0 && <button className="text-button" onClick={() => openLyricDialog({ kind: "lyricExport", trackId: track.id })}><Download size={14} /> 导出</button>}
-          <button className="text-button" onClick={() => void startLyricSync(track.id)}><RefreshCw size={14} /> 同步</button>
+          <button className="text-button" disabled={importing} onClick={() => void startLyricSync(track.id)}><RefreshCw size={14} /> 同步</button>
         </div>
         {showPressHint && rows.some(({line}) => !!line.text) && <p className="lyric-press-hint">长按任意句可直接修订</p>}
       </div>

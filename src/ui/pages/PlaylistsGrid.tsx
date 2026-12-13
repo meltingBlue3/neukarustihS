@@ -1,9 +1,10 @@
 import { ListMusic, Plus } from "lucide-react";
-import { useMusic } from "../../music/store";
+import { countKnown, useMusic, useTrackIndex } from "../../music/store";
 import { openDialog, openPlaylist } from "../state";
 
 export function PlaylistsGrid() {
-  const playlists = useMusic((s) => s.playlists);
+  const playlists = useMusic((s) => s.playlists),
+    index = useTrackIndex();
   return (
     <>
       <div className="section-heading">
@@ -28,7 +29,7 @@ export function PlaylistsGrid() {
               <span>{String(i + 1).padStart(2, "0")}</span>
             </div>
             <h3>{p.name}</h3>
-            <p>{p.tracks.length} 首歌曲</p>
+            <p>{countKnown(p.tracks, index)} 首歌曲</p>
           </button>
         ))}
         {!playlists.length && (

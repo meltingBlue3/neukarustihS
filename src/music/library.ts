@@ -47,12 +47,16 @@ export const useLyricReview = create(() => ({
   active: null as string | null,
 }));
 
-function clearLyricReview(id: string) {
+export function clearLyricReview(id: string) {
   useLyricReview.setState(({ pending, active }) => {
     const next = { ...pending };
     delete next[id];
     return { pending: next, active: active === id ? null : active };
   });
+}
+
+export function dismissAllLyricReviews() {
+  useLyricReview.setState({ pending: {}, active: null });
 }
 
 // Serialize lyric commits so a file sync can't replace a line saved while its
@@ -200,27 +204,39 @@ function tracksNamed(tracks: Track[], name: string) {
 // every file would make large imports quadratic.
 function batchedWrites() {
   const pending = new Map<string, Track>();
+  const pendingByName = new Map<string, Track[]>();
   let lastFlush = performance.now();
   return {
     // The entry a chosen file belongs to, including changes not yet flushed:
     // the very same file, or else whatever was at its location.
     async find(source: MusicSource) {
       const { name } = source.file;
-      const stored = tracksNamed(useMusic.getState().tracks, name).map(
-        (t) => pending.get(t.id) ?? t,
-      );
-      const candidates = [
-        ...stored,
-        ...[...pending.values()].filter(
-          (t) => t.name === name && !stored.some((s) => s.id === t.id),
-        ),
-      ];
+      const stored = tracksNamed(useMusic.getState().tracks, name);
+      const seen = new Set<string>();
+      const candidates: Track[] = [];
+      for (const t of stored) {
+        seen.add(t.id);
+        candidates.push(pending.get(t.id) ?? t);
+      }
+      for (const t of pendingByName.get(name) ?? []) {
+        if (!seen.has(t.id)) {
+          seen.add(t.id);
+          candidates.push(pending.get(t.id) ?? t);
+        }
+      }
       const same = candidates.find((t) => isSameFile(t, source.file));
       if (same) return same;
       for (const track of candidates)
         if (await isSameLocation(track, source)) return track;
     },
-    put: (track: Track) => void pending.set(track.id, track),
+    put(track: Track) {
+      if (pending.get(track.id)?.name !== track.name) {
+        const list = pendingByName.get(track.name);
+        if (list) list.push(track);
+        else pendingByName.set(track.name, [track]);
+      }
+      pending.set(track.id, track);
+    },
     // Save and show pending tracks, at most a few times a second unless
     // forced. Resolves to how many could not be saved.
     async flush(force = false) {
@@ -228,6 +244,7 @@ function batchedWrites() {
         return 0;
       const batch = new Map(pending);
       pending.clear();
+      pendingByName.clear();
       let unsaved = 0;
       try {
         await setMany([...batch], database);
@@ -262,14 +279,13 @@ export async function importMusic(
 ) {
   if (useMusic.getState().importing) return;
   const music = incoming.filter((x) => isAudio(x.file));
-  // LRC before enhanced: a changed LRC clears a song's enhanced lyrics, which
-  // must not discard enhanced lyrics imported in the same batch.
-  const sidecars = [
-    ...incoming.filter((x) => sidecarKind(x.file.name) === "lrc"),
-    ...incoming.filter((x) => sidecarKind(x.file.name) === "enhanced"),
-  ];
+  const sidecars = incoming.filter((x) => sidecarKind(x.file.name) !== null);
   if (!music.length && !sidecars.length) {
-    notify("请选择音乐、LRC 或 .lyrics.json 歌词增强文件");
+    notify(
+      skipped
+        ? `${skipped} 个文件或子文件夹无法读取，已跳过；未找到可导入的音乐或歌词`
+        : "请选择音乐、LRC 或 .lyrics.json 歌词增强文件",
+    );
     return;
   }
   const counts = {
@@ -392,6 +408,10 @@ export async function importFolder(directory: MusicDirectoryHandle) {
 
 // The lyrics page's manual import, for one song.
 export async function replaceLyrics(id: string, file: File) {
+  if (useMusic.getState().importing) {
+    notify("正在导入或同步，请稍后重试");
+    return;
+  }
   try {
     let update: LyricUpdate;
     if (isEnhancedLyrics(file.name)) update = { enhancedLyrics: await readEnhancedLyrics(file) };
@@ -465,10 +485,12 @@ export async function syncTrackLyrics(
     if (lyrics !== undefined) source.lyrics = lyrics;
     if (enhancedLyrics) source.enhancedLyrics = enhancedLyrics;
     if (!candidates.length) {
-      await writeLyrics(async () => {
-        const latest = findTrack(id);
-        if (latest) await storeTrack({ ...latest, ...source });
-      });
+      if (Object.keys(source).length) {
+        await writeLyrics(async () => {
+          const latest = findTrack(id);
+          if (latest) await storeTrack({ ...latest, ...source });
+        });
+      }
     } else if (await receiveLyrics(id, source)) return "done";
     notify(
       candidates.length

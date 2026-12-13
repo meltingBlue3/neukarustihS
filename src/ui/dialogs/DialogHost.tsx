@@ -52,6 +52,8 @@ function DialogView({ dialog }: { dialog: Dialog }) {
         <ConfirmDialog
           title="删除这张歌单？"
           message="只删除歌单，音乐库里的歌曲仍会保留。"
+          confirmLabel="确认删除"
+          errorMessage="删除失败，请重试"
           onConfirm={() => {
             useMusic.getState().deletePlaylist(dialog.playlistId);
             closeAllDialogs();

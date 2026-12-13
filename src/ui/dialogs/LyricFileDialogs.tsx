@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Copy, Download, FileJson } from "lucide-react";
-import { confirmLyricReview, markLyricsExported, useLyricReview } from "../../music/library";
+import { clearLyricReview, confirmLyricReview, markLyricsExported, useLyricReview } from "../../music/library";
 import { editedLyricRows, exportLyricText, planLyricUpdate } from "../../music/lyricEdits";
 import type { EnhancedLyricLine } from "../../music/lyrics";
 import type { Track } from "../../music/types";
@@ -13,13 +13,20 @@ import { closeDialog } from "../state";
 
 export function LyricExportDialog({ track }: { track: Track }) {
   const [error, setError] = useState("");
-  const rows = editedLyricRows(track);
+  const { rows, json, invalid } = useMemo(() => {
+    const rows = editedLyricRows(track);
+    try {
+      return { rows, json: exportLyricText(track), invalid: undefined };
+    } catch (err) {
+      return {
+        rows,
+        json: undefined,
+        invalid: err instanceof Error ? err.message : "歌词格式校验失败",
+      };
+    }
+  }, [track]);
   const count = Object.keys(track.lyricRevision?.edits ?? {}).length;
   const filename = track.name.replace(/\.[^.]+$/, "") + ".lyrics.json";
-  let json: string | undefined;
-  let invalid: string | undefined;
-  try { json = exportLyricText(track); }
-  catch (err) { invalid = err instanceof Error ? err.message : "歌词格式校验失败"; }
   const selected = rows.find(({ key }) => track.lyricRevision?.edits[key]) ?? rows[0];
   const copy = async () => {
     if (!json) return;
@@ -27,6 +34,9 @@ export function LyricExportDialog({ track }: { track: Track }) {
       await navigator.clipboard.writeText(json);
       setError("");
       notify("已复制歌词 JSON");
+      void markLyricsExported(track.id, json).catch(() =>
+        notify("已复制歌词 JSON，未能保存导出状态"),
+      );
     } catch { setError("无法访问剪贴板，请下载文件"); }
   };
   const download = () => {
@@ -38,7 +48,7 @@ export function LyricExportDialog({ track }: { track: Track }) {
     document.body.append(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
     void markLyricsExported(track.id, json).catch(() => notify("下载已开始，未能保存导出状态"));
     closeDialog();
     notify("已开始下载歌词增强文件");
@@ -73,8 +83,15 @@ function ConflictDialog({ track, review }: { track: Track; review: Review }) {
   const [includeOther, setIncludeOther] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { conflicts, otherChanges } = planLyricUpdate(track, review.update);
-  const close = () => { if (!busy) useLyricReview.setState({ active: null }); };
+  const { conflicts, otherChanges } = useMemo(
+    () => planLyricUpdate(track, review.update),
+    [track, review.update],
+  );
+  const close = () => {
+    if (busy) return;
+    if (review.batch) useLyricReview.setState({ active: null });
+    else clearLyricReview(track.id);
+  };
   const select = (key: string, useFile: boolean) => {
     setTakeFile((previous) => {
       const next = new Set(previous);

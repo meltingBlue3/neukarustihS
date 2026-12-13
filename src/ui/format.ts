@@ -3,7 +3,8 @@ export const formatTime = (seconds: number) => {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 };
 export function lyricTime(timeMs: number, precise = false) {
-  const seconds = Math.floor(timeMs / 1000);
+  const ms = Number.isFinite(timeMs) && timeMs > 0 ? Math.floor(timeMs) : 0;
+  const seconds = Math.floor(ms / 1000);
   const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-  return precise ? `${time}.${String(timeMs % 1000).padStart(3, "0").replace(/0$/, "")}` : time;
+  return precise ? `${time}.${String(ms % 1000).padStart(3, "0").replace(/0$/, "")}` : time;
 }

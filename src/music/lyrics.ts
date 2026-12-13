@@ -29,7 +29,8 @@ export function parseLrc(text: string, emptyText = "♪"): LrcLine[] {
   const result: LrcLine[] = [];
   for (const line of text.split(/\r?\n/)) {
     const stamps = [...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
-    const content = line.replace(/\[[^\]]*\]/g, "").trim();
+    if (!stamps.length) continue;
+    const content = line.replace(/\[\d+:\d+(?:\.\d+)?\]/g, "").trim();
     for (const stamp of stamps)
       result.push({
         time: Math.max(0, Number(stamp[1]) * 60 + Number(stamp[2]) + offset),

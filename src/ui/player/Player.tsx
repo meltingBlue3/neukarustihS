@@ -45,7 +45,7 @@ function Progress() {
         onChange={(e) => seek(Number(e.target.value))}
         style={
           {
-            "--progress": `${duration ? (position / duration) * 100 : 0}%`,
+            "--progress": `${duration ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0}%`,
           } as CSSProperties
         }
       />
@@ -69,6 +69,7 @@ export function Player({ mobile }: { mobile?: boolean }) {
   const modeLabel = modeLabels[playbackMode];
   const [page, setPage] = useState<"cover" | "lyrics">("cover");
   const [editingTrack, setEditingTrack] = useState<string | null>(null);
+  if (editingTrack && editingTrack !== current) setEditingTrack(null);
   const editable = useMemo(() => !!track && editedLyricRows(track).some(({line}) => !!line.text), [track]);
   const editing = page === "lyrics" && !!track && editable && editingTrack === track.id;
   const edits = Object.values(track?.lyricRevision?.edits ?? {});

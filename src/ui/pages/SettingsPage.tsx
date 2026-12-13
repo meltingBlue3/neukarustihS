@@ -88,6 +88,7 @@ function UpdateSection() {
 export function SettingsPage() {
   const installed = usePwa((s) => s.installed);
   const sleepUntil = useMusic((s) => s.sleepUntil),
+    sleepMinutes = useMusic((s) => s.sleepMinutes),
     busy = useMusic((s) => !!s.importing || !s.ready);
   return (
     <div className="settings-list">
@@ -116,18 +117,22 @@ export function SettingsPage() {
             : "给深夜的聆听，留一个温柔的句号。"}
         </p>
         <div className="timer-options">
-          {[0, 15, 30, 60].map((n) => (
-            <button
-              className={!n && !sleepUntil ? "secondary active" : "secondary"}
-              key={n}
-              onClick={() => {
-                setSleep(n);
-                notify(n ? `${n} 分钟后暂停播放` : "已关闭睡眠定时");
-              }}
-            >
-              {n ? `${n} 分钟` : "关闭"}
-            </button>
-          ))}
+          {[0, 15, 30, 60].map((n) => {
+            const active = n ? sleepMinutes === n : !sleepUntil;
+            return (
+              <button
+                className={active ? "secondary active" : "secondary"}
+                aria-pressed={active}
+                key={n}
+                onClick={() => {
+                  setSleep(n);
+                  notify(n ? `${n} 分钟后暂停播放` : "已关闭睡眠定时");
+                }}
+              >
+                {n ? `${n} 分钟` : "关闭"}
+              </button>
+            );
+          })}
         </div>
       </section>
       <section>

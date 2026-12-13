@@ -112,14 +112,4 @@ npm run deploy
 
 应用图标的源文件是 `public/favicon.svg`，修改后运行 `npm run icons` 生成普通、Android 自适应与 iOS 主屏幕图标。
 
-## 代码结构
-
-- `src/App.tsx`：音乐库、播放器、歌单、设置和手机界面。
-- `src/store.ts`：持久化、文件导入、音频生命周期与媒体控制。
-- `src/lib.ts`：文件标识、时间格式、LRC 解析和队列边界。
-- `src/lyrics.ts`：翻译、注音增强文件的格式与校验。
-- `src/files.ts`：文件夹读取与同目录歌词定位。
-- `src/pwa.ts`、`vite.config.ts`：安装清单、缓存和可控更新。
-- `tests/player.spec.ts`：浏览器端播放及离线回归。
-
-React + TypeScript + Vite；Zustand；IndexedDB / idb-keyval；music-metadata；vite-plugin-pwa；Lucide。
+React + TypeScript + Vite；Zustand；IndexedDB / idb-keyval；music-metadata；@tanstack/react-virtual；vite-plugin-pwa；Lucide。

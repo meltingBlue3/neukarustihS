@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { ArrowDown, ArrowUp, Pause, Play, RotateCcw, Scissors } from "lucide-react";
 import { editedLyricRows, reconcileLyricSegments, sameLyricLine } from "../../music/lyricEdits";
@@ -61,21 +61,28 @@ function Audition({ track, at, next }: { track: Track; at: number; next?: number
   const playing = useMusic((s) => s.current === track.id && s.playing);
   const position = useMusic((s) => s.current === track.id ? s.position : 0);
   const [engaged, setEngaged] = useState(false);
+  const attempt = useRef(0);
   const active = engaged && playing;
   const start = Math.max(0, at - lead);
   const end = Math.max(at + 4.5, (next ?? at + 4.5) + 0.5);
+  if (!playing && !starting && engaged) setEngaged(false);
   const toggle = async () => {
     if (active || starting) {
+      attempt.current++;
       stopLyricAudition();
       setEngaged(false);
       setStarting(false);
       return;
     }
+    const currentAttempt = ++attempt.current;
     notify("");
     setEngaged(true);
     setStarting(true);
     await auditionLyric(track.id, start, end);
-    setStarting(false);
+    if (attempt.current === currentAttempt) {
+      setStarting(false);
+      if (!useMusic.getState().playing) setEngaged(false);
+    }
   };
   return <div className="lyric-audition">
     <div className="lyric-audition-controls">
@@ -98,25 +105,27 @@ function Audition({ track, at, next }: { track: Track; at: number; next?: number
 
 export function LyricEditor({ track, lineKey }: { track: Track; lineKey: string }) {
   const [key, setKey] = useState(lineKey);
-  const rows = editedLyricRows(track);
+  const rows = useMemo(() => editedLyricRows(track), [track]);
   const index = rows.findIndex((row) => row.key === key);
   const row = rows[index];
   const previous = rows.slice(0, index).findLast((row) => !!row.line.text);
   const next = rows.slice(index + 1).find((row) => !!row.line.text);
+  const nextCueTime = rows[index + 1] ? rows[index + 1].line.timeMs / 1000 : undefined;
   useEffect(() => stopLyricAudition, []);
   if (!row) return null;
-  return <LineForm key={key} track={track} row={row} rows={rows} previous={previous?.key} next={next?.key}
+  return <LineForm key={key} track={track} row={row} rows={rows} previous={previous?.key} next={next?.key} nextCueTime={nextCueTime}
     onMove={(target) => { stopLyricAudition(); setKey(target); }} />;
 }
 
 type Row = ReturnType<typeof editedLyricRows>[number];
 
-function LineForm({ track, row, rows, previous, next, onMove }: {
+function LineForm({ track, row, rows, previous, next, nextCueTime, onMove }: {
   track: Track;
   row: Row;
   rows: Row[];
   previous?: string;
   next?: string;
+  nextCueTime?: number;
   onMove: (key: string) => void;
 }) {
   const [initial] = useState(row.line);
@@ -178,7 +187,7 @@ function LineForm({ track, row, rows, previous, next, onMove }: {
       </div>
       <div className="lyric-editor-preview">
         <div className="lyric-preview-original"><LyricText text={draft.text} segments={draft.segments} /></div>
-        <Audition track={track} at={initial.timeMs / 1000} next={next ? rows.find((item) => item.key === next)!.line.timeMs / 1000 : undefined} />
+        <Audition track={track} at={initial.timeMs / 1000} next={nextCueTime} />
       </div>
     </div>
     <div className="lyric-editor-fields">
@@ -189,7 +198,7 @@ function LineForm({ track, row, rows, previous, next, onMove }: {
       {splitting ? <SegmentBoundaries segments={draft.segments} onChange={changeSegments} /> :
         <div className="lyric-segments">
           {draft.segments.map((item, index) => <button key={index} aria-label={`编辑「${item.text}」注音`}
-            className={`lyric-segment${item.reading ? " has-reading" : ""}${original?.segments[index]?.text === item.text && (original.segments[index].reading ?? "") !== (item.reading ?? "") ? " modified" : ""}`}
+            className={`lyric-segment${original?.segments[index]?.text === item.text && (original.segments[index].reading ?? "") !== (item.reading ?? "") ? " modified" : ""}`}
             aria-pressed={selected === index} onClick={() => setSelected(selected === index ? null : index)}>
             <small>{item.reading}</small><strong>{item.text}</strong>
           </button>)}
@@ -230,7 +239,7 @@ function LineForm({ track, row, rows, previous, next, onMove }: {
       }}><RotateCcw size={14} /> 恢复整句原稿</button>}
     </div>
     <div className="lyric-editor-bottom">
-      {discard && <div className="lyric-discard" role="alert">
+      {dirty && discard && <div className="lyric-discard" role="alert">
         <span>本句有未保存的改动</span>
         <button className="text-button" onClick={() => setDiscard(null)}>继续编辑</button>
         <button className="text-button" onClick={discard}>放弃改动</button>

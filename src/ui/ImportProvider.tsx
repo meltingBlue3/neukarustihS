@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
 import type { ChangeEvent, ReactNode } from "react";
-import { pickFolder, pickMusicFiles } from "../music/files";
+import { AUDIO_EXTENSIONS, pickFolder, pickMusicFiles } from "../music/files";
 import {
   importFolder,
   importMusic,
@@ -59,6 +59,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
         folderInput.current?.click();
       },
       chooseLyricsFor(trackId) {
+        if (!canImport()) return;
         lyricTarget.current = trackId;
         lyricInput.current?.click();
       },
@@ -88,7 +89,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
         data-testid="music-input"
         type="file"
         multiple
-        accept="audio/*,.flac,.m4a,.opus,.lrc,.json"
+        accept={`audio/*,${AUDIO_EXTENSIONS.join(",")},.lrc,.json`}
         hidden
         onChange={(e) =>
           void importMusic(takeFiles(e).map((file) => ({ file })))

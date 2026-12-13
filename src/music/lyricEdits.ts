@@ -10,7 +10,7 @@ export interface LyricRevision {
 export type LyricUpdate = Pick<Track, "lyrics" | "enhancedLyrics" | "directoryHandle" | "sourcePath">;
 type LyricSource = Pick<Track, "lyrics" | "enhancedLyrics">;
 
-export function setLyricSource(track: Track, update: LyricUpdate): Track {
+function setLyricSource(track: Track, update: LyricUpdate): Track {
   const next = { ...track, ...update };
   // A replacement LRC can have a different timeline from the old enhancement.
   if (update.lyrics !== undefined && update.lyrics !== track.lyrics && !update.enhancedLyrics)
@@ -46,12 +46,12 @@ export function editedLyricRows(track: LyricSource & Pick<Track, "lyricRevision"
   return keys.map((key) => ({ key, original: base.get(key), line: edits[key]?.line ?? base.get(key)! }));
 }
 
-const document = (lines: EnhancedLyricLine[], source?: EnhancedLyrics): EnhancedLyrics => ({
+const buildDocument = (lines: EnhancedLyricLine[], source?: EnhancedLyrics): EnhancedLyrics => ({
   format: "neukarustihs-lyrics", version: 1, ...source, lines,
 });
 
 export function exportLyricText(track: Track) {
-  const lyrics = document(editedLyricRows(track).map(({ line }) => line), track.enhancedLyrics);
+  const lyrics = buildDocument(editedLyricRows(track).map(({ line }) => line), track.enhancedLyrics);
   const limit = 2 * 1024 * 1024;
   let json = JSON.stringify(lyrics, null, 2) + "\n";
   if (new Blob([json]).size > limit) json = JSON.stringify(lyrics);
@@ -97,6 +97,11 @@ export function planLyricUpdate(track: Track, update: LyricUpdate) {
   return { conflicts, otherChanges, incoming, base, rows };
 }
 
+const folderFields = (update: LyricUpdate) => ({
+  ...(update.directoryHandle ? { directoryHandle: update.directoryHandle } : {}),
+  ...(update.sourcePath ? { sourcePath: update.sourcePath } : {}),
+});
+
 export function applyLyricUpdate(track: Track, update: LyricUpdate, takeFile: ReadonlySet<string> = new Set(), includeOther = true) {
   if (!track.lyricRevision) return setLyricSource(track, update);
   const { incoming, base, rows } = planLyricUpdate(track, update);
@@ -105,7 +110,8 @@ export function applyLyricUpdate(track: Track, update: LyricUpdate, takeFile: Re
     if (takeFile.has(key) || (includeOther && sameLyricLine(line, rows.get(key)))) delete edits[key];
   }
   if (includeOther) return withEdits(incoming, edits);
-  if (!takeFile.size) return track;
+  const meta = folderFields(update);
+  if (!takeFile.size) return Object.keys(meta).length ? { ...track, ...meta } : track;
   for (const key of takeFile) {
     const line = rows.get(key);
     if (line) base.set(key, line);
@@ -125,10 +131,15 @@ export function applyLyricUpdate(track: Track, update: LyricUpdate, takeFile: Re
     const revisedKey = nextKey(line.timeMs);
     if (edits[key]) nextEdits[revisedKey] = edits[key];
   }
-  for (const [key, edit] of Object.entries(edits)) {
-    if (!base.has(key)) nextEdits[nextKey(edit.line.timeMs)] = edit;
+  for (const key of chronologicalKeys(Object.keys(edits))) {
+    if (!base.has(key)) nextEdits[nextKey(edits[key].line.timeMs)] = edits[key];
   }
-  return withEdits({ ...track, enhancedLyrics: document(baseLines, track.enhancedLyrics) }, nextEdits);
+  return withEdits({
+    ...track,
+    ...meta,
+    enhancedLyrics: baseLines.length ? buildDocument(baseLines, track.enhancedLyrics) : undefined,
+    ...(baseLines.length ? {} : { lyrics: undefined }),
+  }, nextEdits);
 }
 
 // Keep readings on complete segments outside the changed span. Overlapping

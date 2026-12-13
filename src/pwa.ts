@@ -73,6 +73,8 @@ function waitForWorker(
 }
 
 export async function updateApp() {
+  if (!("serviceWorker" in navigator))
+    throw new Error("Update service unavailable");
   const registration = await navigator.serviceWorker.getRegistration(
     import.meta.env.BASE_URL,
   );

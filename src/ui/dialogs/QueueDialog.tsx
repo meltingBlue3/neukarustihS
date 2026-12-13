@@ -7,10 +7,14 @@ import { IconButton, Modal } from "../common";
 import { closeDialog } from "../state";
 import { useListOffset, visibleRows } from "../virtual";
 
-function move(queue: string[], from: number, to: number) {
-  const next = [...queue];
-  [next[from], next[to]] = [next[to], next[from]];
-  useMusic.setState({ queue: next });
+function move(from: number, to: number) {
+  useMusic.setState((s) => {
+    if (from < 0 || to < 0 || from >= s.queue.length || to >= s.queue.length)
+      return s;
+    const next = [...s.queue];
+    [next[from], next[to]] = [next[to], next[from]];
+    return { queue: next };
+  });
 }
 
 export function QueueDialog() {
@@ -41,7 +45,7 @@ export function QueueDialog() {
   });
   const { rows, style } = visibleRows(virtualizer);
   return (
-    <Modal title={`播放队列 · ${queue.length}`} onClose={closeDialog}>
+    <Modal title={`播放队列 · ${entries.length}`} onClose={closeDialog}>
       <div className="queue-list">
         {entries.length ? (
           <div ref={setListElement} style={style}>
@@ -66,23 +70,23 @@ export function QueueDialog() {
                   <IconButton
                     label={`${t.title} 上移`}
                     disabled={position === 0}
-                    onClick={() => move(queue, position, position - 1)}
+                    onClick={() => move(position, position - 1)}
                   >
                     <ArrowUp size={16} />
                   </IconButton>
                   <IconButton
                     label={`${t.title} 下移`}
                     disabled={position === queue.length - 1}
-                    onClick={() => move(queue, position, position + 1)}
+                    onClick={() => move(position, position + 1)}
                   >
                     <ArrowDown size={16} />
                   </IconButton>
                   <IconButton
                     label={`${t.title} 移出队列`}
                     onClick={() =>
-                      useMusic.setState({
-                        queue: queue.filter((t) => t !== id),
-                      })
+                      useMusic.setState((s) => ({
+                        queue: s.queue.filter((t) => t !== id),
+                      }))
                     }
                   >
                     <X size={17} />

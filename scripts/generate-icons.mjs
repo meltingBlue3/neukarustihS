@@ -29,6 +29,6 @@ await sharp(fullBleed)
 // iOS shows transparent pixels as black, so the touch icon carries no alpha.
 await sharp(fullBleed)
   .resize(180, 180)
-  .flatten({ background: "#101116" })
+  .flatten({ background: "#101117" })
   .png()
   .toFile(publicFile("icon-eclipse-apple-180.png"));

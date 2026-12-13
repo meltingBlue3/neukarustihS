@@ -9,8 +9,6 @@
   font-weight: 400;
   font-size: 16px;
   color-scheme: dark;
-  --bg: #101117;
-  --panel: #171820;
   --muted: #93939f;
   --line: #2a2b35;
   --lime: #d8f36a;
@@ -25,13 +23,15 @@ body {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 button,
 a,
 input,
-select {
+select,
+textarea {
   -webkit-tap-highlight-color: transparent;
 }
 button {
@@ -48,13 +48,17 @@ button:disabled {
 button,
 input,
 select,
+textarea,
+summary,
 a {
   outline-offset: 5px;
 }
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--lime);
 }
 a {

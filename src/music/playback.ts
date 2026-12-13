@@ -5,6 +5,7 @@ import { coverUrl } from "./covers";
 import { getTrackFile } from "./files";
 import { chooseSkip } from "./queue";
 import { trackIndex, useMusic } from "./store";
+import type { MusicState } from "./store";
 import type { Track } from "./types";
 
 // Two decks take turns: the next song starts on the standby deck while the
@@ -46,6 +47,7 @@ const standby = () => (audio === decks[0] ? decks[1] : decks[0]);
 
 function load(deck: HTMLAudioElement, file?: File) {
   clearTimeout(retiring.get(deck));
+  retiring.delete(deck);
   const previous = sources.get(deck);
   if (previous) URL.revokeObjectURL(previous);
   sources.delete(deck);
@@ -61,6 +63,8 @@ function load(deck: HTMLAudioElement, file?: File) {
 
 // Silence the outgoing deck at once, but keep it in the session briefly.
 function retire(deck: HTMLAudioElement) {
+  clearTimeout(retiring.get(deck));
+  retiring.delete(deck);
   if (deck.paused || deck === preroll?.deck) return;
   if (!adjustableVolume) {
     deck.pause();
@@ -69,7 +73,10 @@ function retire(deck: HTMLAudioElement) {
   deck.volume = QUIET;
   retiring.set(
     deck,
-    setTimeout(() => deck.pause(), RETIRE_DELAY),
+    setTimeout(() => {
+      retiring.delete(deck);
+      if (deck !== audio) deck.pause();
+    }, RETIRE_DELAY),
   );
 }
 
@@ -118,7 +125,9 @@ async function startPreroll(track: Track) {
     attempt.deck.loop = false;
     attempt.ready = true;
     await attempt.deck.play();
+    if (preroll !== attempt && attempt.deck !== audio) attempt.deck.pause();
   } catch {
+    if (preroll === attempt) attempt.ready = false;
     /* The switch at the end of the song retries and reports failures. */
   }
 }
@@ -149,6 +158,7 @@ export async function play(
       preroll?.ready && preroll.id === id && !preroll.deck.error
         ? preroll.deck
         : undefined;
+    const patch: Partial<MusicState> = {};
     if (prepared || state.current !== id || !audio.src) {
       const incoming = prepared ?? standby();
       if (prepared) {
@@ -162,29 +172,34 @@ export async function play(
       incoming.loop = state.playbackMode === "one";
       audio.loop = false;
       audio = incoming;
-      useMusic.setState({
-        current: id,
-        position: 0,
-        duration: Number.isFinite(incoming.duration)
-          ? incoming.duration
-          : track.duration,
-        history:
-          fromHistory || !state.current || state.current === id
-            ? state.history
-            : [...state.history, state.current].slice(-200),
-      });
-      // A prepared deck is already playing and will not announce it again.
-      if (prepared) syncPlaying();
+      patch.current = id;
+      patch.position = 0;
+      patch.duration = Number.isFinite(incoming.duration)
+        ? incoming.duration
+        : track.duration;
+      patch.history =
+        fromHistory || !state.current || state.current === id
+          ? state.history
+          : [...state.history, state.current].slice(-200);
     }
-    if (context) useMusic.setState({ queue: context });
+    if (context) patch.queue = context;
     else if (!state.queue.includes(id))
-      useMusic.setState({ queue: state.tracks.map((t) => t.id) });
+      patch.queue = state.tracks.map((t) => t.id);
     showInSystemControls(track);
     if (startAt !== undefined) {
       cancelPreroll();
-      audio.currentTime = Math.max(0, Math.min(startAt, Number.isFinite(audio.duration) ? audio.duration : Infinity));
-      useMusic.setState({ position: audio.currentTime });
+      audio.currentTime = Math.max(
+        0,
+        Math.min(
+          startAt,
+          Number.isFinite(audio.duration) ? audio.duration : Infinity,
+        ),
+      );
+      patch.position = audio.currentTime;
     }
+    if (Object.keys(patch).length) useMusic.setState(patch);
+    // A prepared deck is already playing and will not announce it again.
+    if (prepared) syncPlaying();
     auditionEnd = stopAt;
     audio.loop = stopAt === undefined && state.playbackMode === "one";
     await audio.play();
@@ -218,7 +233,11 @@ export function pause() {
   auditionEnd = undefined;
   auditionVersion = undefined;
   cancelPreroll();
-  for (const deck of decks) deck.pause();
+  for (const deck of decks) {
+    clearTimeout(retiring.get(deck));
+    retiring.delete(deck);
+    deck.pause();
+  }
   audio.loop = useMusic.getState().playbackMode === "one";
 }
 
@@ -269,19 +288,23 @@ export function enqueue(id: string) {
 export function unload() {
   pause();
   for (const deck of decks) load(deck);
-  useMusic.setState({ current: null, position: 0, duration: 0 });
-  if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
+  useMusic.setState({ current: null, playing: false, position: 0, duration: 0 });
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = null;
+    navigator.mediaSession.playbackState = "none";
+  }
 }
 
 export function setSleep(minutes: number) {
   clearTimeout(sleepTimeout);
   useMusic.setState({
     sleepUntil: minutes ? Date.now() + minutes * 60_000 : null,
+    sleepMinutes: minutes || null,
   });
   if (minutes)
     sleepTimeout = setTimeout(() => {
       pause();
-      useMusic.setState({ sleepUntil: null });
+      useMusic.setState({ sleepUntil: null, sleepMinutes: null });
       notify("睡眠定时已结束，晚安。");
     }, minutes * 60_000);
 }
@@ -384,6 +407,21 @@ useMusic.subscribe((s, previous) => {
   // A new order may change the next song; prepare it again.
   if (s.playbackMode !== previous.playbackMode || s.queue !== previous.queue)
     cancelPreroll();
+  // Refresh system media controls if the playing track's tags/cover updated.
+  if (s.tracks !== previous.tracks && s.current) {
+    const prevTrack = trackIndex(previous.tracks).get(s.current);
+    const updatedTrack = trackIndex(s.tracks).get(s.current);
+    if (
+      updatedTrack &&
+      prevTrack &&
+      (updatedTrack.title !== prevTrack.title ||
+        updatedTrack.artist !== prevTrack.artist ||
+        updatedTrack.album !== prevTrack.album ||
+        updatedTrack.cover !== prevTrack.cover)
+    ) {
+      showInSystemControls(updatedTrack);
+    }
+  }
 });
 if ("mediaSession" in navigator) {
   const actions: Partial<

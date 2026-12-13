@@ -4,7 +4,7 @@ import { importMusic, initialize } from "./music/library";
 import { useMusic } from "./music/store";
 import { Modal } from "./ui/common";
 import { DialogHost } from "./ui/dialogs/DialogHost";
-import { useKeyboardShortcuts, useShownPlaylist } from "./ui/hooks";
+import { useIsMobile, useKeyboardShortcuts, useShownPlaylist } from "./ui/hooks";
 import { ImportProvider } from "./ui/ImportProvider";
 import { MobileNav, Sidebar, TopBar } from "./ui/layout/Navigation";
 import { ImportStatus, Toast } from "./ui/layout/Status";
@@ -25,9 +25,18 @@ function App() {
   const hasTracks = useMusic((s) => s.tracks.length > 0),
     ready = useMusic((s) => s.ready);
   const shownPlaylist = useShownPlaylist();
+  const isMobile = useIsMobile();
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
     void initialize();
+  }, []);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 900px)");
+    const onChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) setPlayerOpen(false);
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
   }, []);
   useKeyboardShortcuts();
   useEffect(() => {
@@ -40,8 +49,9 @@ function App() {
   return (
     <ImportProvider>
       <div
-        className={`app ${dragging ? "dragging" : ""}`}
+        className="app"
         onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
           setDragging(true);
         }}
@@ -50,6 +60,7 @@ function App() {
             setDragging(false);
         }}
         onDrop={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
           setDragging(false);
           if (ready)
@@ -71,10 +82,10 @@ function App() {
             {view === "settings" && <SettingsPage />}
           </div>
         </main>
-        <Player />
-        <MiniPlayer />
-        <MobileNav />
-        {playerOpen && (
+        {!isMobile && <Player />}
+        {isMobile && <MiniPlayer />}
+        {isMobile && <MobileNav />}
+        {isMobile && playerOpen && (
           <Modal title="正在播放" onClose={() => setPlayerOpen(false)}>
             <Player mobile />
           </Modal>

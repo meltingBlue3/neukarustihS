@@ -1,6 +1,13 @@
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { writeFileSync, mkdirSync, copyFileSync, unlinkSync, readFileSync } from "node:fs";
+import {
+  writeFileSync,
+  mkdirSync,
+  copyFileSync,
+  unlinkSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { PERMISSION_TIMEOUT_MS } from "../src/music/files";
 
@@ -50,7 +57,6 @@ function enhancedLine(text: string, translation: string) {
 }
 
 const fixtures = resolve(`tests/fixtures/worker-${process.pid}`);
-mkdirSync(fixtures, { recursive: true });
 function wav(name: string, seconds: number) {
   const path = resolve(fixtures, `${name}.wav`);
   const samples = seconds * 8000,
@@ -75,14 +81,24 @@ function wav(name: string, seconds: number) {
   writeFileSync(path, buffer);
   return path;
 }
-const first = wav("Midnight Test", 20),
+let first = "",
+  second = "",
+  short = "",
+  lyric = "";
+test.beforeAll(() => {
+  mkdirSync(fixtures, { recursive: true });
+  first = wav("Midnight Test", 20);
   second = wav("Blue Hour Test", 20);
-const short = wav("Short Test", 1);
-const lyric = resolve(fixtures, "Midnight Test.lrc");
-writeFileSync(
-  lyric,
-  "[00:00.00]First line\n[00:03.00]Second line\n[00:08.00]Third line",
-);
+  short = wav("Short Test", 1);
+  lyric = resolve(fixtures, "Midnight Test.lrc");
+  writeFileSync(
+    lyric,
+    "[00:00.00]First line\n[00:03.00]Second line\n[00:08.00]Third line",
+  );
+});
+test.afterAll(() => {
+  rmSync(fixtures, { recursive: true, force: true });
+});
 
 test("mobile import, playback, seek, favorite, lyrics, playlist, persistence and reconnect", async ({
   page,
@@ -422,13 +438,15 @@ test("lyric revision opens near the playback position and keeps adjacent lines r
 
 test("mobile cover and lyrics keep controls fixed and support horizontal touch swipes", async ({
   browser,
+  baseURL,
 }) => {
   const context = await browser.newContext({
+    baseURL,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
   });
   const page = await context.newPage();
-  await page.goto("http://127.0.0.1:4173/neukarustihS/");
+  await page.goto("./");
   await page.getByTestId("music-input").setInputFiles(first);
   await expect(page.locator(".track-row")).toHaveCount(1);
   await page.getByTestId("music-input").setInputFiles({
@@ -1306,7 +1324,8 @@ test("playback progress does not rewrite saved preferences", async ({
   await page.getByTestId("music-input").setInputFiles(first);
   await expect(page.locator(".track-row")).toHaveCount(1);
   await page.locator(".track-main").click();
-  const progress = page.locator(".desktop-player input[type=range]");
+  await page.locator(".mini-song").click();
+  const progress = page.locator(".mobile-player input[type=range]");
   await expect
     .poll(async () => Number(await progress.inputValue()))
     .toBeGreaterThan(0);

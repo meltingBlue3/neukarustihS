@@ -11,9 +11,10 @@ import { closeDialog } from "../state";
 import { LyricText } from "./LyricText";
 
 export function LyricOverviewActions({ trackId }: { trackId: string }) {
+  const importing = useMusic((s) => !!s.importing);
   return <div className="lyric-overview-actions">
     <IconButton label="导出歌词" onClick={() => openLyricDialog({ kind: "lyricExport", trackId })}><Download size={17} /></IconButton>
-    <IconButton label="同步歌词" onClick={() => void startLyricSync(trackId)}><RefreshCw size={16} /></IconButton>
+    <IconButton label="同步歌词" disabled={importing} onClick={() => void startLyricSync(trackId)}><RefreshCw size={16} /></IconButton>
   </div>;
 }
 

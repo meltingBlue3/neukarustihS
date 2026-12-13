@@ -66,11 +66,11 @@ export async function ensureReadPermission(
   const timeout = new Promise<"timeout">((resolve) => {
     timer = setTimeout(() => resolve("timeout"), timeoutMs);
   });
+  const request = handle.requestPermission({ mode: "read" });
+  // Avoid an unhandled rejection if the browser rejects after we timed out.
+  void request.catch(() => undefined);
   try {
-    const result = await Promise.race([
-      handle.requestPermission({ mode: "read" }),
-      timeout,
-    ]);
+    const result = await Promise.race([request, timeout]);
     return result === "granted";
   } finally {
     clearTimeout(timer);

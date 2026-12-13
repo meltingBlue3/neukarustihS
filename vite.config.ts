@@ -20,6 +20,7 @@ export default defineConfig({
         "icon-eclipse-192.png",
         "icon-eclipse-512.png",
         "icon-eclipse-apple-180.png",
+        "icon-eclipse-maskable.png",
         "night-cover.webp",
       ],
       manifest: {

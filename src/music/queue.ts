@@ -6,13 +6,12 @@ export function nextTrack(
   queue: string[],
   current: string | null,
   direction: number,
-  repeat: string,
 ): string | null {
   if (!queue.length) return null;
   const index = queue.indexOf(current ?? "");
   const next = index + direction;
-  if (next >= queue.length) return repeat === "all" ? queue[0] : null;
-  if (next < 0) return repeat === "all" ? queue[queue.length - 1] : queue[0];
+  if (next >= queue.length) return queue[0];
+  if (next < 0) return queue[queue.length - 1];
   return queue[next];
 }
 
@@ -38,9 +37,8 @@ export function chooseSkip(
       fromHistory: true,
     };
   if (playbackMode === "shuffle" && queue.length > 1) {
-    const remaining = queue.filter(
-      (id) => id !== current && !history.includes(id),
-    );
+    const played = new Set(history);
+    const remaining = queue.filter((id) => id !== current && !played.has(id));
     const candidates = remaining.length
       ? remaining
       : queue.filter((id) => id !== current);
@@ -49,5 +47,5 @@ export function chooseSkip(
       history: remaining.length ? history : [],
     };
   }
-  return { target: nextTrack(queue, current, direction, "all"), history };
+  return { target: nextTrack(queue, current, direction), history };
 }

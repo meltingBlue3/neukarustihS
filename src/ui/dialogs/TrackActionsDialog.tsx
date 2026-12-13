@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   Check,
   Download,
@@ -14,8 +15,9 @@ import { enqueue } from "../../music/playback";
 import { trackIndex, useMusic } from "../../music/store";
 import { notify } from "../../notice";
 import { Modal } from "../common";
+import { useShownPlaylist } from "../hooks";
 import { openLyricDialog, startLyricSync } from "../lyricActions";
-import { closeAllDialogs, closeDialog, openDialog, useUi } from "../state";
+import { closeAllDialogs, closeDialog, openDialog } from "../state";
 
 export function TrackActionsDialog({ trackId }: { trackId: string }) {
   const track = useMusic((s) => trackIndex(s.tracks).get(trackId)),
@@ -23,11 +25,12 @@ export function TrackActionsDialog({ trackId }: { trackId: string }) {
     playlists = useMusic((s) => s.playlists),
     busy = useMusic((s) => !!s.importing || !s.ready);
   // Viewing a playlist offers to take the song out of it.
-  const shownPlaylist = useUi((s) =>
-    playlists.find((p) => p.id === s.playlistId),
+  const shownPlaylist = useShownPlaylist();
+  const timed = useMemo(
+    () => !!track && editedLyricRows(track).some(({ line }) => !!line.text),
+    [track],
   );
   if (!track) return null;
-  const timed = editedLyricRows(track).some(({line}) => !!line.text);
   const revised = Object.keys(track.lyricRevision?.edits ?? {}).length;
   const music = useMusic.getState();
   return (
@@ -90,7 +93,7 @@ export function TrackActionsDialog({ trackId }: { trackId: string }) {
           <Plus size={18} />
           新建歌单并加入
         </button>
-        {shownPlaylist && (
+        {shownPlaylist?.tracks.includes(trackId) && (
           <button
             onClick={() => {
               music.removeFromPlaylist(shownPlaylist.id, trackId);
@@ -103,6 +106,7 @@ export function TrackActionsDialog({ trackId }: { trackId: string }) {
         )}
         <button
           className="danger"
+          disabled={busy}
           onClick={() => openDialog({ kind: "removeTrack", trackId })}
         >
           <Trash2 size={18} />

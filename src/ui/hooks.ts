@@ -32,15 +32,28 @@ const subscribeOnline = (changed: () => void) => {
 export const useOnline = () =>
   useSyncExternalStore(subscribeOnline, () => navigator.onLine);
 
+const mobileMediaQuery = "(max-width: 900px)";
+const subscribeMobile = (changed: () => void) => {
+  const query = window.matchMedia(mobileMediaQuery);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+export const useIsMobile = () =>
+  useSyncExternalStore(
+    subscribeMobile,
+    () => window.matchMedia(mobileMediaQuery).matches,
+  );
+
 // Space plays or pauses, arrows seek, unless the user is typing or using a
 // control that handles those keys itself.
 export function useKeyboardShortcuts() {
   useEffect(() => {
     const keyboard = (e: KeyboardEvent) => {
       if (
-        (e.target as HTMLElement).closest(
-          "input, textarea, select, button, [contenteditable], dialog",
-        ) ||
+        (e.target instanceof Element &&
+          e.target.closest(
+            "input, textarea, select, button, [contenteditable], dialog",
+          )) ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey
